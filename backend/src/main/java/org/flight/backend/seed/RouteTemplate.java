@@ -1,6 +1,6 @@
 package org.flight.backend.seed;
 
-import org.flight.backend.flight.model.AircraftType;
+import org.flight.backend.model.enums.AircraftType;
 
 import java.time.LocalTime;
 

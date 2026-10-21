@@ -1,6 +1,7 @@
 package org.flight.backend.config;
 
-import org.flight.backend.common.exception.RestAuthenticationEntryPoint;
+import org.flight.backend.exception.RestAuthenticationEntryPoint;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -49,7 +50,7 @@ public class SecurityConfig {
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint));
+                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(authenticationEntryPoint));
         return http.build();
     }
 

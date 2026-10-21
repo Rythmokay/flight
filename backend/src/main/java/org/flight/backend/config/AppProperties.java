@@ -1,5 +1,7 @@
 package org.flight.backend.config;
 
+import org.flight.backend.model.Booking;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.List;

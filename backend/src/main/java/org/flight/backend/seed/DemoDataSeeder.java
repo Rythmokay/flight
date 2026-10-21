@@ -1,16 +1,17 @@
 package org.flight.backend.seed;
 
-import org.flight.backend.booking.BookingRepository;
-import org.flight.backend.common.model.Gender;
-import org.flight.backend.common.model.Title;
-import org.flight.backend.flight.FlightRepository;
-import org.flight.backend.flight.model.FareFamily;
-import org.flight.backend.flight.model.Flight;
-import org.flight.backend.flight.model.FlightStatus;
-import org.flight.backend.payment.PaymentMethod;
-import org.flight.backend.user.Role;
-import org.flight.backend.user.User;
-import org.flight.backend.user.UserRepository;
+import org.flight.backend.model.Flight;
+import org.flight.backend.model.User;
+import org.flight.backend.model.enums.FareFamily;
+import org.flight.backend.model.enums.FlightStatus;
+import org.flight.backend.model.enums.Gender;
+import org.flight.backend.model.enums.PaymentMethod;
+import org.flight.backend.model.enums.Role;
+import org.flight.backend.model.enums.Title;
+import org.flight.backend.repository.BookingRepository;
+import org.flight.backend.repository.FlightRepository;
+import org.flight.backend.repository.UserRepository;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,12 +22,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
-
-import static org.flight.backend.flight.model.FareFamily.*;
-import static org.flight.backend.seed.DemoBookingStage.*;
-import static org.flight.backend.seed.DemoTraveller.*;
 
 /**
  * Populates a fresh database with members, a realistic spread of bookings in every lifecycle
@@ -38,11 +37,22 @@ public class DemoDataSeeder {
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
     static final String DEMO_PASSWORD = "Demo@1234";
 
-    private static final List<String> DOMESTIC = List.of("DEL", "BOM", "BLR", "MAA", "HYD", "CCU", "GOI", "COK", "AMD", "PNQ", "JAI", "LKO");
-    private static final List<FareFamily> ECONOMY_FARES = List.of(ECONOMY_SAVER, ECONOMY_CLASSIC, ECONOMY_FLEX);
-    private static final List<DemoBookingStage> MEMBER_STAGES = List.of(FLOWN, FLOWN, TICKETED, TICKETED_WITH_SEATS,
-            TICKETED_WITH_SEATS, CHECKED_IN, CANCELLED, EXPIRED);
-    private static final List<PaymentMethod> METHODS = List.of(PaymentMethod.CARD, PaymentMethod.UPI, PaymentMethod.NET_BANKING);
+    private static final List<String> DOMESTIC_AIRPORTS = List.of(
+            "DEL", "BOM", "BLR", "MAA", "HYD", "CCU", "GOI", "COK", "AMD", "PNQ", "JAI", "LKO");
+    private static final List<FareFamily> ECONOMY_FARES = List.of(
+            FareFamily.ECONOMY_SAVER, FareFamily.ECONOMY_CLASSIC, FareFamily.ECONOMY_FLEX);
+    /** The mix of booking states given to the other demo members (FLOWN twice, so it is more common). */
+    private static final List<DemoBookingStage> MEMBER_STAGES = List.of(
+            DemoBookingStage.FLOWN,
+            DemoBookingStage.FLOWN,
+            DemoBookingStage.TICKETED,
+            DemoBookingStage.TICKETED_WITH_SEATS,
+            DemoBookingStage.TICKETED_WITH_SEATS,
+            DemoBookingStage.CHECKED_IN,
+            DemoBookingStage.CANCELLED,
+            DemoBookingStage.EXPIRED);
+    private static final List<PaymentMethod> PAYMENT_METHODS = List.of(
+            PaymentMethod.CARD, PaymentMethod.UPI, PaymentMethod.NET_BANKING);
 
     private final UserRepository userRepository;
     private final BookingRepository bookingRepository;
@@ -66,6 +76,7 @@ public class DemoDataSeeder {
         if (bookingRepository.count() > 0) {
             return;
         }
+        // Save everything in one database transaction: all of the demo data, or none of it.
         transactionTemplate.executeWithoutResult(status -> {
             seedDemoMember();
             seedOtherMembers();
@@ -76,118 +87,169 @@ public class DemoDataSeeder {
 
     /** Ananya Sharma: one booking for every situation the customer screens handle. */
     private void seedDemoMember() {
-        User user = userRepository.findByEmailIgnoreCase("demo@altairairways.com").orElseThrow();
-        String ffn = user.getLoyaltyNumber();
-        DemoTraveller ananya = adult(Title.MS, "Ananya", "Sharma", LocalDate.of(1992, 4, 18), ffn, "Z4821937");
-        DemoTraveller rohan = adult(Title.MR, "Rohan", "Sharma", LocalDate.of(1990, 1, 2), null, "Z5532018");
-        DemoTraveller aarav = child(Title.MSTR, "Aarav", "Sharma", LocalDate.of(2018, 6, 10), "Z7710245");
-        DemoTraveller diya = infant(Title.MISS, "Diya", "Sharma", LocalDate.now().minusMonths(9), "Z9902113");
-        DemoTraveller neha = adult(Title.MS, "Neha", "Kapoor", LocalDate.of(1993, 11, 23), null, null);
+        User user = userRepository.findByEmailIgnoreCase("demo@rythmairways.com").orElseThrow();
+        String loyaltyNumber = user.getLoyaltyNumber();
+        DemoTraveller ananya = DemoTraveller.adult(Title.MS, "Ananya", "Sharma", LocalDate.of(1992, 4, 18), loyaltyNumber, "Z4821937");
+        DemoTraveller rohan = DemoTraveller.adult(Title.MR, "Rohan", "Sharma", LocalDate.of(1990, 1, 2), null, "Z5532018");
+        DemoTraveller aarav = DemoTraveller.child(Title.MSTR, "Aarav", "Sharma", LocalDate.of(2018, 6, 10), "Z7710245");
+        DemoTraveller diya = DemoTraveller.infant(Title.MISS, "Diya", "Sharma", LocalDate.now().minusMonths(9), "Z9902113");
+        DemoTraveller neha = DemoTraveller.adult(Title.MS, "Neha", "Kapoor", LocalDate.of(1993, 11, 23), null, null);
 
         // Past trips
-        factory.create(user, FLOWN, PaymentMethod.CARD,
-                List.of(new DemoLeg("DEL", "GOI", -12, 0, ECONOMY_CLASSIC), new DemoLeg("GOI", "DEL", -8, 1, ECONOMY_CLASSIC)),
-                List.of(ananya, rohan));
-        factory.create(user, FLOWN, PaymentMethod.UPI,
-                List.of(new DemoLeg("BOM", "DXB", -5, 0, ECONOMY_FLEX)), List.of(ananya));
+        DemoLeg goaOutbound = new DemoLeg("DEL", "GOI", -12, 0, FareFamily.ECONOMY_CLASSIC);
+        DemoLeg goaReturn = new DemoLeg("GOI", "DEL", -8, 1, FareFamily.ECONOMY_CLASSIC);
+        factory.create(user, DemoBookingStage.FLOWN, PaymentMethod.CARD, List.of(goaOutbound, goaReturn), List.of(ananya, rohan));
+
+        DemoLeg dubaiFlight = new DemoLeg("BOM", "DXB", -5, 0, FareFamily.ECONOMY_FLEX);
+        factory.create(user, DemoBookingStage.FLOWN, PaymentMethod.UPI, List.of(dubaiFlight), List.of(ananya));
 
         // Departing tomorrow: one ready for check-in, one already checked in
-        factory.create(user, TICKETED_WITH_SEATS, PaymentMethod.CARD,
-                List.of(new DemoLeg("DEL", "BOM", 1, 2, ECONOMY_CLASSIC), new DemoLeg("BOM", "DEL", 4, 1, ECONOMY_SAVER)),
-                List.of(ananya, rohan));
-        factory.create(user, CHECKED_IN, PaymentMethod.NET_BANKING,
-                List.of(new DemoLeg("BLR", "HYD", 1, 1, ECONOMY_FLEX)), List.of(ananya));
+        DemoLeg mumbaiOutbound = new DemoLeg("DEL", "BOM", 1, 2, FareFamily.ECONOMY_CLASSIC);
+        DemoLeg mumbaiReturn = new DemoLeg("BOM", "DEL", 4, 1, FareFamily.ECONOMY_SAVER);
+        factory.create(user, DemoBookingStage.TICKETED_WITH_SEATS, PaymentMethod.CARD,
+                List.of(mumbaiOutbound, mumbaiReturn), List.of(ananya, rohan));
+
+        DemoLeg hyderabadFlight = new DemoLeg("BLR", "HYD", 1, 1, FareFamily.ECONOMY_FLEX);
+        factory.create(user, DemoBookingStage.CHECKED_IN, PaymentMethod.NET_BANKING, List.of(hyderabadFlight), List.of(ananya));
 
         // Family holiday in Business
-        factory.create(user, TICKETED, PaymentMethod.CARD,
-                List.of(new DemoLeg("DEL", "LHR", 18, 0, BUSINESS_FLEX), new DemoLeg("LHR", "DEL", 30, 0, BUSINESS_FLEX)),
-                List.of(ananya, rohan, aarav, diya));
+        DemoLeg londonOutbound = new DemoLeg("DEL", "LHR", 18, 0, FareFamily.BUSINESS_FLEX);
+        DemoLeg londonReturn = new DemoLeg("LHR", "DEL", 30, 0, FareFamily.BUSINESS_FLEX);
+        factory.create(user, DemoBookingStage.TICKETED, PaymentMethod.CARD,
+                List.of(londonOutbound, londonReturn), List.of(ananya, rohan, aarav, diya));
 
         // Cancelled, unpaid and lapsed reservations
-        factory.create(user, CANCELLED, PaymentMethod.CARD,
-                List.of(new DemoLeg("DEL", "CCU", 9, 0, ECONOMY_CLASSIC)), List.of(ananya));
-        factory.create(user, HELD, PaymentMethod.CARD,
-                List.of(new DemoLeg("BOM", "GOI", 21, 0, ECONOMY_SAVER)), List.of(ananya, neha));
-        factory.create(user, EXPIRED, PaymentMethod.CARD,
-                List.of(new DemoLeg("HYD", "COK", 6, 0, ECONOMY_SAVER)), List.of(ananya));
+        DemoLeg kolkataFlight = new DemoLeg("DEL", "CCU", 9, 0, FareFamily.ECONOMY_CLASSIC);
+        factory.create(user, DemoBookingStage.CANCELLED, PaymentMethod.CARD, List.of(kolkataFlight), List.of(ananya));
+
+        DemoLeg goaFlight = new DemoLeg("BOM", "GOI", 21, 0, FareFamily.ECONOMY_SAVER);
+        factory.create(user, DemoBookingStage.HELD, PaymentMethod.CARD, List.of(goaFlight), List.of(ananya, neha));
+
+        DemoLeg kochiFlight = new DemoLeg("HYD", "COK", 6, 0, FareFamily.ECONOMY_SAVER);
+        factory.create(user, DemoBookingStage.EXPIRED, PaymentMethod.CARD, List.of(kochiFlight), List.of(ananya));
     }
 
+    /** Six more members, each with 4 random bookings, so the admin screens have plenty to show. */
     private void seedOtherMembers() {
         List<User> members = List.of(
-                member(Title.MR, "Rahul", "Verma", "rahul.verma@example.com", "AX204518377", LocalDate.of(1985, 8, 14), 42_300),
-                member(Title.MS, "Priya", "Nair", "priya.nair@example.com", "AX318204569", LocalDate.of(1988, 2, 3), 108_750),
-                member(Title.MR, "Arjun", "Mehta", "arjun.mehta@example.com", "AX451903382", LocalDate.of(1996, 12, 1), 3_200),
-                member(Title.MS, "Sara", "Thomas", "sara.thomas@example.com", "AX562017448", LocalDate.of(1991, 5, 27), 61_900),
-                member(Title.MR, "Kabir", "Singh", "kabir.singh@example.com", "AX673390125", LocalDate.of(1983, 9, 9), 27_600),
-                member(Title.MRS, "Meera", "Iyer", "meera.iyer@example.com", "AX784021936", LocalDate.of(1979, 3, 30), 12_450));
+                createMember(Title.MR, "Rahul", "Verma", "rahul.verma@example.com", "AX204518377", LocalDate.of(1985, 8, 14), 42_300),
+                createMember(Title.MS, "Priya", "Nair", "priya.nair@example.com", "AX318204569", LocalDate.of(1988, 2, 3), 108_750),
+                createMember(Title.MR, "Arjun", "Mehta", "arjun.mehta@example.com", "AX451903382", LocalDate.of(1996, 12, 1), 3_200),
+                createMember(Title.MS, "Sara", "Thomas", "sara.thomas@example.com", "AX562017448", LocalDate.of(1991, 5, 27), 61_900),
+                createMember(Title.MR, "Kabir", "Singh", "kabir.singh@example.com", "AX673390125", LocalDate.of(1983, 9, 9), 27_600),
+                createMember(Title.MRS, "Meera", "Iyer", "meera.iyer@example.com", "AX784021936", LocalDate.of(1979, 3, 30), 12_450));
 
+        // A fixed seed makes the "random" bookings the same on every fresh database.
         Random random = new Random(20261021);
         for (User member : members) {
-            DemoTraveller self = adult(member.getTitle(), member.getFirstName(), member.getLastName(),
-                    member.getDateOfBirth(), member.getLoyaltyNumber(), "P" + member.getLoyaltyNumber().substring(4));
-            for (int i = 0; i < 4; i++) {
-                DemoBookingStage stage = MEMBER_STAGES.get(random.nextInt(MEMBER_STAGES.size()));
-                String origin = DOMESTIC.get(random.nextInt(DOMESTIC.size()));
-                String destination = DOMESTIC.get(random.nextInt(DOMESTIC.size()));
+            DemoTraveller memberAsPassenger = DemoTraveller.adult(member.getTitle(), member.getFirstName(),
+                    member.getLastName(), member.getDateOfBirth(), member.getLoyaltyNumber(),
+                    "P" + member.getLoyaltyNumber().substring(4));
+
+            for (int bookingNumber = 0; bookingNumber < 4; bookingNumber++) {
+                DemoBookingStage stage = pickRandom(MEMBER_STAGES, random);
+                String origin = pickRandom(DOMESTIC_AIRPORTS, random);
+                String destination = pickRandom(DOMESTIC_AIRPORTS, random);
                 if (origin.equals(destination)) {
                     destination = "DXB";
                 }
-                int day = switch (stage) {
-                    case FLOWN -> -2 - random.nextInt(11);
-                    case CHECKED_IN -> 1;
-                    default -> 2 + random.nextInt(35);
-                };
-                FareFamily fare = ECONOMY_FARES.get(random.nextInt(ECONOMY_FARES.size()));
-                // A return leg must stay on the same side of today (both flown, or both upcoming).
-                boolean returnFits = day < 0 ? day + 4 < 0 : day + 4 <= 44;
-                List<DemoLeg> legs = random.nextBoolean() && returnFits
-                        ? List.of(new DemoLeg(origin, destination, day, random.nextInt(3), fare),
-                                  new DemoLeg(destination, origin, day + 3 + random.nextInt(2), random.nextInt(3), fare))
-                        : List.of(new DemoLeg(origin, destination, day, random.nextInt(3), fare));
-                List<DemoTraveller> party = random.nextInt(3) == 0
-                        ? List.of(self, adult(Title.MR, "Vikram", member.getLastName(), LocalDate.of(1987, 7, 7), null, "P7741902"))
-                        : List.of(self);
-                factory.create(member, stage, METHODS.get(random.nextInt(METHODS.size())), legs, party);
+                FareFamily fareFamily = pickRandom(ECONOMY_FARES, random);
+                int daysFromToday = chooseTravelDay(stage, random);
+
+                List<DemoLeg> flights = new ArrayList<>();
+                flights.add(new DemoLeg(origin, destination, daysFromToday, random.nextInt(3), fareFamily));
+
+                // Sometimes add a return flight 3-4 days later. It must stay on the same side of today:
+                // both flights already flown, or both still to come (within the 45-day schedule).
+                boolean returnFitsSchedule = daysFromToday < 0 ? daysFromToday + 4 < 0 : daysFromToday + 4 <= 44;
+                if (random.nextBoolean() && returnFitsSchedule) {
+                    int returnDay = daysFromToday + 3 + random.nextInt(2);
+                    flights.add(new DemoLeg(destination, origin, returnDay, random.nextInt(3), fareFamily));
+                }
+
+                List<DemoTraveller> passengers = new ArrayList<>();
+                passengers.add(memberAsPassenger);
+                if (random.nextInt(3) == 0) {
+                    // About one booking in three has a travelling companion.
+                    passengers.add(DemoTraveller.adult(Title.MR, "Vikram", member.getLastName(),
+                            LocalDate.of(1987, 7, 7), null, "P7741902"));
+                }
+
+                factory.create(member, stage, pickRandom(PAYMENT_METHODS, random), flights, passengers);
             }
         }
     }
 
-    /** Delays and a cancellation on today's operation for the flight status and operations screens. */
-    private void seedDisruptions() {
-        Instant now = Instant.now();
-        List<Flight> upcomingToday = flightRepository.findByDepartureDateOrderByScheduledDeparture(LocalDate.now()).stream()
-                .filter(f -> f.getScheduledDeparture().isAfter(now.plus(Duration.ofHours(1))))
-                .toList();
-        int[] delays = {35, 70, 115};
-        for (int i = 0; i < delays.length && i * 7 < upcomingToday.size(); i++) {
-            Flight flight = upcomingToday.get(i * 7);
-            flight.setStatus(FlightStatus.DELAYED);
-            flight.setEstimatedDeparture(flight.getScheduledDeparture().plus(Duration.ofMinutes(delays[i])));
+    /** Past bookings fly 2-12 days ago, check-in bookings fly tomorrow, the rest in 2-36 days. */
+    private int chooseTravelDay(DemoBookingStage stage, Random random) {
+        if (stage == DemoBookingStage.FLOWN) {
+            return -2 - random.nextInt(11);
         }
-        if (upcomingToday.size() > 30) {
-            upcomingToday.get(upcomingToday.size() - 3).setStatus(FlightStatus.CANCELLED);
+        if (stage == DemoBookingStage.CHECKED_IN) {
+            return 1;
+        }
+        return 2 + random.nextInt(35);
+    }
+
+    private static <T> T pickRandom(List<T> items, Random random) {
+        return items.get(random.nextInt(items.size()));
+    }
+
+    /** Delays three of today's flights and cancels one, so the flight status screen has something to show. */
+    private void seedDisruptions() {
+        // Only change flights leaving more than an hour from now.
+        Instant oneHourFromNow = Instant.now().plus(Duration.ofHours(1));
+        List<Flight> upcomingFlights = new ArrayList<>();
+        for (Flight flight : flightRepository.findByDepartureDateOrderByScheduledDeparture(LocalDate.now())) {
+            if (flight.getScheduledDeparture().isAfter(oneHourFromNow)) {
+                upcomingFlights.add(flight);
+            }
+        }
+
+        // Delay the 1st, 8th and 15th upcoming flight by 35, 70 and 115 minutes.
+        List<Integer> delayMinutes = List.of(35, 70, 115);
+        for (int delayNumber = 0; delayNumber < delayMinutes.size(); delayNumber++) {
+            int flightIndex = delayNumber * 7;
+            if (flightIndex >= upcomingFlights.size()) {
+                break;
+            }
+            Flight flight = upcomingFlights.get(flightIndex);
+            Duration delay = Duration.ofMinutes(delayMinutes.get(delayNumber));
+            flight.setStatus(FlightStatus.DELAYED);
+            flight.setEstimatedDeparture(flight.getScheduledDeparture().plus(delay));
+        }
+
+        // Cancel one of the last flights of the day.
+        if (upcomingFlights.size() > 30) {
+            Flight flight = upcomingFlights.get(upcomingFlights.size() - 3);
+            flight.setStatus(FlightStatus.CANCELLED);
         }
     }
 
-    private User member(Title title, String first, String last, String email, String loyaltyNumber,
-                        LocalDate dob, long miles) {
-        return userRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
-            User user = new User();
-            user.setTitle(title);
-            user.setFirstName(first);
-            user.setLastName(last);
-            user.setEmail(email);
-            user.setPhoneCountryCode("+91");
-            user.setPhoneNumber("98" + loyaltyNumber.substring(3, 11));
-            user.setDateOfBirth(dob);
-            user.setGender(title == Title.MR ? Gender.MALE : Gender.FEMALE);
-            user.setNationality("IN");
-            user.setPasswordHash(passwordEncoder.encode(DEMO_PASSWORD));
-            user.setRole(Role.CUSTOMER);
-            user.setLoyaltyNumber(loyaltyNumber);
-            user.creditMiles(miles);
-            user.setCreatedAt(dob.plusYears(25).atStartOfDay(ZoneOffset.UTC).toInstant());
-            return userRepository.save(user);
-        });
+    /** Creates a demo member with the password Demo@1234, or returns them if they already exist. */
+    private User createMember(Title title, String firstName, String lastName, String email, String loyaltyNumber,
+                              LocalDate dateOfBirth, long miles) {
+        Optional<User> existingUser = userRepository.findByEmailIgnoreCase(email);
+        if (existingUser.isPresent()) {
+            return existingUser.get();
+        }
+
+        User user = new User();
+        user.setTitle(title);
+        user.setFirstName(firstName);
+        user.setLastName(lastName);
+        user.setEmail(email);
+        user.setPhoneCountryCode("+91");
+        user.setPhoneNumber("98" + loyaltyNumber.substring(3, 11));
+        user.setDateOfBirth(dateOfBirth);
+        user.setGender(title == Title.MR ? Gender.MALE : Gender.FEMALE);
+        user.setNationality("IN");
+        user.setPasswordHash(passwordEncoder.encode(DEMO_PASSWORD));
+        user.setRole(Role.CUSTOMER);
+        user.setLoyaltyNumber(loyaltyNumber);
+        user.creditMiles(miles);
+        // Pretend they joined on their 25th birthday.
+        user.setCreatedAt(dateOfBirth.plusYears(25).atStartOfDay(ZoneOffset.UTC).toInstant());
+        return userRepository.save(user);
     }
 }

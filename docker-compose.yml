@@ -1,0 +1,30 @@
+# PostgreSQL for local development.
+#
+#   docker compose up -d        start the database in the background
+#   docker compose down         stop it (data is kept)
+#   docker compose down -v      stop it and delete all data
+#
+# The backend creates the tables (Flyway) and loads demo data on its first start.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: rythm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rythm
+      POSTGRES_USER: rythm
+      POSTGRES_PASSWORD: rythm
+    ports:
+      # Change the left number (e.g. "5433:5432") if PostgreSQL is already installed on port 5432,
+      # and use the same port in DB_URL in backend/.env.
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - rythm-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rythm -d rythm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  rythm-postgres-data:

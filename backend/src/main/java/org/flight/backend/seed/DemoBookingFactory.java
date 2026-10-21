@@ -1,25 +1,34 @@
 package org.flight.backend.seed;
 
-import org.flight.backend.booking.BookingRepository;
-import org.flight.backend.booking.CancellationService;
-import org.flight.backend.booking.TicketCouponRepository;
-import org.flight.backend.booking.dto.CancellationQuote;
-import org.flight.backend.booking.model.*;
-import org.flight.backend.common.exception.BusinessRuleException;
-import org.flight.backend.common.model.PassengerType;
-import org.flight.backend.common.util.ReferenceGenerator;
 import org.flight.backend.config.AppProperties;
-import org.flight.backend.flight.FarePricingService;
-import org.flight.backend.flight.FlightRepository;
-import org.flight.backend.flight.dto.PriceBreakdown;
-import org.flight.backend.flight.model.Flight;
-import org.flight.backend.flight.model.FlightFare;
-import org.flight.backend.payment.Payment;
-import org.flight.backend.payment.PaymentMethod;
-import org.flight.backend.payment.PaymentRepository;
-import org.flight.backend.payment.PaymentStatus;
-import org.flight.backend.seat.SeatSelectionService;
-import org.flight.backend.user.User;
+import org.flight.backend.dto.response.CancellationQuote;
+import org.flight.backend.dto.response.PriceBreakdown;
+import org.flight.backend.exception.BusinessRuleException;
+import org.flight.backend.model.Booking;
+import org.flight.backend.model.BookingSegment;
+import org.flight.backend.model.Flight;
+import org.flight.backend.model.FlightFare;
+import org.flight.backend.model.Passenger;
+import org.flight.backend.model.Payment;
+import org.flight.backend.model.TicketCoupon;
+import org.flight.backend.model.User;
+import org.flight.backend.model.enums.BookingStatus;
+import org.flight.backend.model.enums.CouponStatus;
+import org.flight.backend.model.enums.MealPreference;
+import org.flight.backend.model.enums.PassengerType;
+import org.flight.backend.model.enums.PaymentMethod;
+import org.flight.backend.model.enums.PaymentStatus;
+import org.flight.backend.model.enums.SegmentDirection;
+import org.flight.backend.model.enums.TripType;
+import org.flight.backend.repository.BookingRepository;
+import org.flight.backend.repository.FlightRepository;
+import org.flight.backend.repository.PaymentRepository;
+import org.flight.backend.repository.TicketCouponRepository;
+import org.flight.backend.service.CancellationService;
+import org.flight.backend.service.FarePricingService;
+import org.flight.backend.service.SeatSelectionService;
+import org.flight.backend.util.ReferenceGenerator;
+
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -61,8 +70,13 @@ class DemoBookingFactory {
         this.properties = properties;
     }
 
-    Optional<Booking> create(User user, DemoBookingStage stage, PaymentMethod method,
+    /**
+     * Creates one demo booking and moves it to the given stage (paid, checked in, flown, ...).
+     * Returns empty if one of the flights does not exist in the schedule.
+     */
+    Optional<Booking> create(User user, DemoBookingStage stage, PaymentMethod paymentMethod,
                              List<DemoLeg> legs, List<DemoTraveller> travellers) {
+        // 1. Find a fare for every flight in the trip.
         List<FlightFare> fares = new ArrayList<>();
         for (DemoLeg leg : legs) {
             Optional<FlightFare> fare = findFare(leg);
@@ -72,69 +86,105 @@ class DemoBookingFactory {
             fares.add(fare.get());
         }
 
-        Booking booking = newBooking(user, legs.size() == 2 ? TripType.ROUND_TRIP : TripType.ONE_WAY, fares);
+        // 2. Build the booking with its passengers and prices.
+        TripType tripType = legs.size() == 2 ? TripType.ROUND_TRIP : TripType.ONE_WAY;
+        Booking booking = newBooking(user, tripType, fares);
         addPassengers(booking, travellers);
         price(booking, user);
 
-        boolean holdsInventory = stage != DemoBookingStage.EXPIRED && stage != DemoBookingStage.CANCELLED;
-        if (holdsInventory) {
-            int seated = (int) travellers.stream().filter(t -> t.type().occupiesSeat()).count();
-            fares.forEach(f -> f.setSeatsAvailable(Math.max(0, f.getSeatsAvailable() - seated)));
+        // 3. Take the seats out of the fares' availability (expired and cancelled bookings gave them back).
+        if (stage != DemoBookingStage.EXPIRED && stage != DemoBookingStage.CANCELLED) {
+            reduceSeatsAvailable(fares, travellers);
         }
 
-        Instant firstDeparture = fares.getFirst().getFlight().getScheduledDeparture();
-        Instant bookedAt = stage == DemoBookingStage.FLOWN
-                ? firstDeparture.minus(Duration.ofDays(21))
-                : Instant.now().minus(Duration.ofHours(6 + booking.getPnr().charAt(0) % 90));
-        if (stage != DemoBookingStage.HELD) {
+        // 4. Hold, expire or ticket the booking, then save it.
+        Instant bookedAt = chooseBookingTime(booking, stage, fares);
+        if (stage == DemoBookingStage.HELD) {
+            int holdMinutes = properties.booking().holdMinutes();
+            booking.setHoldExpiresAt(Instant.now().plus(Duration.ofMinutes(holdMinutes)));
+        } else if (stage == DemoBookingStage.EXPIRED) {
             booking.setCreatedAt(bookedAt);
+            expire(booking);
+        } else {
+            booking.setCreatedAt(bookedAt);
+            ticket(booking, bookedAt.plus(Duration.ofMinutes(4)));
         }
-
-        switch (stage) {
-            case HELD -> booking.setHoldExpiresAt(Instant.now().plus(Duration.ofMinutes(properties.booking().holdMinutes())));
-            case EXPIRED -> {
-                booking.setStatus(BookingStatus.EXPIRED);
-                booking.allCoupons().forEach(c -> c.setStatus(CouponStatus.VOID));
-            }
-            default -> ticket(booking, bookedAt.plus(Duration.ofMinutes(4)));
-        }
-
         bookingRepository.saveAndFlush(booking);
 
-        switch (stage) {
-            case TICKETED_WITH_SEATS -> assignSeats(booking);
-            case CHECKED_IN -> {
-                assignSeats(booking);
-                checkIn(booking, booking.getSegments().getFirst(), CouponStatus.CHECKED_IN);
+        // 5. Move a ticketed booking further along: seats, check-in, flown or cancelled.
+        if (stage == DemoBookingStage.TICKETED_WITH_SEATS) {
+            assignSeats(booking);
+        } else if (stage == DemoBookingStage.CHECKED_IN) {
+            assignSeats(booking);
+            checkIn(booking, booking.getSegments().getFirst(), CouponStatus.CHECKED_IN);
+        } else if (stage == DemoBookingStage.FLOWN) {
+            assignSeats(booking);
+            for (BookingSegment segment : booking.getSegments()) {
+                checkIn(booking, segment, CouponStatus.BOARDED);
             }
-            case FLOWN -> {
-                assignSeats(booking);
-                booking.getSegments().forEach(segment -> checkIn(booking, segment, CouponStatus.BOARDED));
-            }
-            case CANCELLED -> cancel(booking);
-            default -> {
-            }
+        } else if (stage == DemoBookingStage.CANCELLED) {
+            cancel(booking);
         }
 
-        if (booking.getStatus() == BookingStatus.CONFIRMED || stage == DemoBookingStage.CANCELLED) {
-            recordPayment(booking, method);
+        // 6. Record the payment and give the member their miles.
+        boolean isConfirmed = booking.getStatus() == BookingStatus.CONFIRMED;
+        if (isConfirmed || stage == DemoBookingStage.CANCELLED) {
+            recordPayment(booking, paymentMethod);
         }
-        if (booking.getStatus() == BookingStatus.CONFIRMED && booking.getMilesEarned() > 0) {
+        if (isConfirmed && booking.getMilesEarned() > 0) {
             user.creditMiles(booking.getMilesEarned());
         }
         bookingRepository.flush();
         return Optional.of(booking);
     }
 
+    private void reduceSeatsAvailable(List<FlightFare> fares, List<DemoTraveller> travellers) {
+        int seatsNeeded = 0;
+        for (DemoTraveller traveller : travellers) {
+            if (traveller.type().occupiesSeat()) {
+                seatsNeeded++;
+            }
+        }
+        for (FlightFare fare : fares) {
+            int seatsLeft = Math.max(0, fare.getSeatsAvailable() - seatsNeeded);
+            fare.setSeatsAvailable(seatsLeft);
+        }
+    }
+
+    /** Flown trips were booked 3 weeks before departure; everything else a few hours to a few days ago. */
+    private Instant chooseBookingTime(Booking booking, DemoBookingStage stage, List<FlightFare> fares) {
+        if (stage == DemoBookingStage.FLOWN) {
+            Instant firstDeparture = fares.getFirst().getFlight().getScheduledDeparture();
+            return firstDeparture.minus(Duration.ofDays(21));
+        }
+        // Use the booking reference to pick a different number of hours for each booking.
+        int hoursAgo = 6 + booking.getPnr().charAt(0) % 90;
+        return Instant.now().minus(Duration.ofHours(hoursAgo));
+    }
+
+    private void expire(Booking booking) {
+        booking.setStatus(BookingStatus.EXPIRED);
+        for (TicketCoupon coupon : booking.allCoupons()) {
+            coupon.setStatus(CouponStatus.VOID);
+        }
+    }
+
     private Optional<FlightFare> findFare(DemoLeg leg) {
         List<Flight> flights = flightRepository
                 .findByOriginIataCodeAndDestinationIataCodeAndDepartureDateOrderByScheduledDeparture(
-                        leg.origin(), leg.destination(), LocalDate.now().plusDays(leg.dayOffset()));
+                        leg.origin(), leg.destination(), LocalDate.now().plusDays(leg.daysFromToday()));
         if (flights.isEmpty()) {
             return Optional.empty();
         }
-        Flight flight = flights.get(Math.floorMod(leg.service(), flights.size()));
-        return flight.getFares().stream().filter(f -> f.getFareFamily() == leg.fareFamily()).findFirst();
+        // If the route has fewer flights that day, wrap around (flight 3 of 2 becomes flight 1).
+        int flightIndex = leg.flightOfTheDay() % flights.size();
+        Flight flight = flights.get(flightIndex);
+        for (FlightFare fare : flight.getFares()) {
+            if (fare.getFareFamily() == leg.fareFamily()) {
+                return Optional.of(fare);
+            }
+        }
+        return Optional.empty();
     }
 
     private Booking newBooking(User user, TripType tripType, List<FlightFare> fares) {
@@ -146,13 +196,13 @@ class DemoBookingFactory {
         booking.setContactEmail(user.getEmail());
         booking.setContactPhoneCountryCode(user.getPhoneCountryCode());
         booking.setContactPhone(user.getPhoneNumber());
-        for (int i = 0; i < fares.size(); i++) {
-            FlightFare fare = fares.get(i);
+        for (int index = 0; index < fares.size(); index++) {
+            FlightFare fare = fares.get(index);
             BookingSegment segment = new BookingSegment();
             segment.setFlight(fare.getFlight());
             segment.setFare(fare);
-            segment.setSequence(i + 1);
-            segment.setDirection(i == 0 ? SegmentDirection.OUTBOUND : SegmentDirection.INBOUND);
+            segment.setSequence(index + 1);
+            segment.setDirection(index == 0 ? SegmentDirection.OUTBOUND : SegmentDirection.INBOUND);
             segment.setFareFamily(fare.getFareFamily());
             segment.setBookingClass(fare.getFareFamily().getBookingClass());
             booking.addSegment(segment);
@@ -161,40 +211,48 @@ class DemoBookingFactory {
     }
 
     private void addPassengers(Booking booking, List<DemoTraveller> travellers) {
-        boolean international = booking.getSegments().stream().anyMatch(s -> s.getFlight().isInternational());
+        // International trips need passport details.
+        boolean international = false;
+        for (BookingSegment segment : booking.getSegments()) {
+            if (segment.getFlight().isInternational()) {
+                international = true;
+            }
+        }
         Passenger firstAdult = null;
         int sequence = 1;
-        for (DemoTraveller t : travellers) {
-            Passenger p = new Passenger();
-            p.setSequence(sequence++);
-            p.setType(t.type());
-            p.setTitle(t.title());
-            p.setFirstName(t.firstName());
-            p.setLastName(t.lastName());
-            p.setDateOfBirth(t.dateOfBirth());
-            p.setGender(t.gender());
-            p.setNationality("IN");
-            p.setFrequentFlyerNumber(t.frequentFlyerNumber());
+        for (DemoTraveller traveller : travellers) {
+            Passenger passenger = new Passenger();
+            passenger.setSequence(sequence++);
+            passenger.setType(traveller.type());
+            passenger.setTitle(traveller.title());
+            passenger.setFirstName(traveller.firstName());
+            passenger.setLastName(traveller.lastName());
+            passenger.setDateOfBirth(traveller.dateOfBirth());
+            passenger.setGender(traveller.gender());
+            passenger.setNationality("IN");
+            passenger.setFrequentFlyerNumber(traveller.frequentFlyerNumber());
             if (international) {
-                p.setPassportNumber(t.passportNumber());
-                p.setPassportIssuingCountry("IN");
-                p.setPassportExpiry(LocalDate.now().plusYears(6));
+                passenger.setPassportNumber(traveller.passportNumber());
+                passenger.setPassportIssuingCountry("IN");
+                passenger.setPassportExpiry(LocalDate.now().plusYears(6));
             }
-            if (t.type() == PassengerType.ADT && firstAdult == null) {
-                firstAdult = p;
+            if (traveller.type() == PassengerType.ADT && firstAdult == null) {
+                firstAdult = passenger;
             }
-            if (t.type() == PassengerType.INF) {
-                p.setAccompanyingAdult(firstAdult);
-                p.setMealPreference(MealPreference.BBML);
+            // An infant travels on the lap of the first adult.
+            if (traveller.type() == PassengerType.INF) {
+                passenger.setAccompanyingAdult(firstAdult);
+                passenger.setMealPreference(MealPreference.BBML);
             }
-            booking.addPassenger(p);
+            booking.addPassenger(passenger);
         }
     }
 
+    /** Creates one ticket coupon per passenger per flight, and adds up the fares, taxes and miles. */
     private void price(Booking booking, User member) {
-        BigDecimal base = BigDecimal.ZERO;
-        BigDecimal taxes = BigDecimal.ZERO;
-        long miles = 0;
+        BigDecimal baseFareTotal = BigDecimal.ZERO;
+        BigDecimal taxTotal = BigDecimal.ZERO;
+        long milesEarned = 0;
         for (Passenger passenger : booking.getPassengers()) {
             int couponNumber = 1;
             for (BookingSegment segment : booking.getSegments()) {
@@ -205,23 +263,29 @@ class DemoBookingFactory {
                 coupon.setBaseFare(price.baseFare());
                 coupon.setTaxes(price.taxes());
                 passenger.addCoupon(coupon);
-                base = base.add(price.baseFare());
-                taxes = taxes.add(price.taxes());
-                if (member.getLoyaltyNumber().equals(passenger.getFrequentFlyerNumber())) {
-                    miles += Math.round(segment.getFlight().getDistanceMiles()
-                            * segment.getFareFamily().getMilesEarnPercent() / 100.0);
+                baseFareTotal = baseFareTotal.add(price.baseFare());
+                taxTotal = taxTotal.add(price.taxes());
+
+                // Only the member themself earns miles, not the people travelling with them.
+                boolean isMember = member.getLoyaltyNumber().equals(passenger.getFrequentFlyerNumber());
+                if (isMember) {
+                    int distance = segment.getFlight().getDistanceMiles();
+                    int earnPercent = segment.getFareFamily().getMilesEarnPercent();
+                    milesEarned += Math.round(distance * earnPercent / 100.0);
                 }
             }
         }
-        booking.setBaseFareTotal(base);
-        booking.setTaxTotal(taxes);
-        booking.setMilesEarned(miles);
+        booking.setBaseFareTotal(baseFareTotal);
+        booking.setTaxTotal(taxTotal);
+        booking.setMilesEarned(milesEarned);
     }
 
     private void ticket(Booking booking, Instant ticketedAt) {
         for (Passenger passenger : booking.getPassengers()) {
             passenger.setTicketNumber(properties.airline().ticketPrefix() + ReferenceGenerator.digits(10));
-            passenger.getCoupons().forEach(c -> c.setStatus(CouponStatus.OPEN));
+            for (TicketCoupon coupon : passenger.getCoupons()) {
+                coupon.setStatus(CouponStatus.OPEN);
+            }
         }
         booking.setStatus(BookingStatus.CONFIRMED);
         booking.setConfirmedAt(ticketedAt);
@@ -230,59 +294,85 @@ class DemoBookingFactory {
     private void assignSeats(Booking booking) {
         for (BookingSegment segment : booking.getSegments()) {
             try {
-                seatSelectionService.autoAssign(booking, segment, booking.getPassengers());
-            } catch (BusinessRuleException fullCabin) {
-                // Leave the passengers unseated; they would be seated at the airport.
+                seatSelectionService.assignFreeSeats(segment, booking.getPassengers());
+            } catch (BusinessRuleException cabinIsFull) {
+                // No free seats left: leave the passengers unseated, as the airport would seat them.
             }
         }
         bookingRepository.flush();
     }
 
+    /** Checks everyone in for one flight. Use status BOARDED for flights that have already flown. */
     private void checkIn(Booking booking, BookingSegment segment, CouponStatus status) {
-        int sequence = couponRepository.maxBoardingSequence(segment.getFlight().getId());
+        // Boarding numbers continue from the last passenger already checked in on this flight.
+        int lastBoardingNumber = couponRepository.maxBoardingSequence(segment.getFlight().getId());
+
+        // Pretend they checked in 20 hours before departure (but never in the future).
         Instant checkedInAt = segment.getFlight().getScheduledDeparture().minus(Duration.ofHours(20));
+        if (checkedInAt.isAfter(Instant.now())) {
+            checkedInAt = Instant.now();
+        }
+        int boardingGroup = segment.getFareFamily().hasPriorityServices() ? 1 : 3;
+
         for (Passenger passenger : booking.getPassengers()) {
             TicketCoupon coupon = passenger.couponFor(segment).orElseThrow();
+            lastBoardingNumber++;
             coupon.setStatus(status);
-            coupon.setCheckedInAt(checkedInAt.isAfter(Instant.now()) ? Instant.now() : checkedInAt);
-            coupon.setBoardingSequence(++sequence);
-            coupon.setBoardingGroup(segment.getFareFamily().isPriorityServices() ? 1 : 3);
+            coupon.setCheckedInAt(checkedInAt);
+            coupon.setBoardingSequence(lastBoardingNumber);
+            coupon.setBoardingGroup(boardingGroup);
         }
         bookingRepository.flush();
     }
 
     private void cancel(Booking booking) {
         CancellationQuote quote = cancellationService.quote(booking);
-        booking.allCoupons().forEach(c -> c.setStatus(CouponStatus.REFUNDED));
+        for (TicketCoupon coupon : booking.allCoupons()) {
+            coupon.setStatus(CouponStatus.REFUNDED);
+        }
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setCancelledAt(booking.getConfirmedAt().plus(Duration.ofDays(1)));
         booking.setRefundAmount(quote.refundAmount());
     }
 
-    private void recordPayment(Booking booking, PaymentMethod method) {
+    private void recordPayment(Booking booking, PaymentMethod paymentMethod) {
         Payment payment = new Payment();
         payment.setBooking(booking);
-        payment.setMethod(method);
-        payment.setInstrument(switch (method) {
-            case CARD -> "Visa •••• 4242";
-            case UPI -> "UPI " + booking.getUser().getFirstName().toLowerCase() + "@okhdfcbank";
-            case NET_BANKING -> "Net banking - HDFC Bank";
-            case WALLET, OTHER -> "Wallet - Paytm";
-        });
+        payment.setMethod(paymentMethod);
+        payment.setInstrument(describePaymentInstrument(booking, paymentMethod));
         payment.setAmount(booking.getTotalAmount());
         payment.setCurrency(booking.getCurrency());
         payment.setTransactionReference("TXN" + ReferenceGenerator.alphanumeric(12));
         payment.setCreatedAt(booking.getConfirmedAt());
         if (booking.getStatus() == BookingStatus.CANCELLED) {
             payment.setRefundedAmount(booking.getRefundAmount());
-            payment.setStatus(booking.getRefundAmount().compareTo(booking.getTotalAmount()) >= 0
-                    ? PaymentStatus.REFUNDED : PaymentStatus.PARTIALLY_REFUNDED);
+            boolean fullyRefunded = booking.getRefundAmount().compareTo(booking.getTotalAmount()) >= 0;
+            if (fullyRefunded) {
+                payment.setStatus(PaymentStatus.REFUNDED);
+            } else {
+                payment.setStatus(PaymentStatus.PARTIALLY_REFUNDED);
+            }
         } else {
             payment.setStatus(PaymentStatus.SUCCEEDED);
         }
         paymentRepository.save(payment);
     }
 
+    /** The text shown on the booking for how it was paid, e.g. "Visa •••• 4242". */
+    private String describePaymentInstrument(Booking booking, PaymentMethod paymentMethod) {
+        if (paymentMethod == PaymentMethod.CARD) {
+            return "Visa •••• 4242";
+        }
+        if (paymentMethod == PaymentMethod.UPI) {
+            return "UPI " + booking.getUser().getFirstName().toLowerCase() + "@okhdfcbank";
+        }
+        if (paymentMethod == PaymentMethod.NET_BANKING) {
+            return "Net banking - HDFC Bank";
+        }
+        return "Wallet - Paytm";
+    }
+
+    /** Makes a new booking reference (PNR), trying again in the rare case it is already used. */
     private String uniqueLocator() {
         String pnr;
         do {

@@ -1,6 +1,6 @@
 package org.flight.backend.seed;
 
-import org.flight.backend.airport.Airport;
+import org.flight.backend.model.Airport;
 
 import java.util.List;
 
@@ -9,6 +9,10 @@ final class AirportSeedData {
     private AirportSeedData() {
     }
 
+    /**
+     * Each airport is written as: 3-letter code, 4-letter code, airport name, city, country,
+     * country code, time zone, latitude, longitude.
+     */
     static List<Airport> airports() {
         return List.of(
                 new Airport("DEL", "VIDP", "Indira Gandhi International Airport", "New Delhi", "India", "IN", "Asia/Kolkata", 28.5562, 77.1000),

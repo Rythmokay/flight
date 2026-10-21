@@ -1,11 +1,12 @@
 package org.flight.backend.seed;
 
-import org.flight.backend.airport.AirportRepository;
-import org.flight.backend.common.model.Gender;
-import org.flight.backend.common.model.Title;
-import org.flight.backend.user.Role;
-import org.flight.backend.user.User;
-import org.flight.backend.user.UserRepository;
+import org.flight.backend.model.User;
+import org.flight.backend.model.enums.Gender;
+import org.flight.backend.model.enums.Role;
+import org.flight.backend.model.enums.Title;
+import org.flight.backend.repository.AirportRepository;
+import org.flight.backend.repository.UserRepository;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -52,8 +53,8 @@ public class DataSeeder implements ApplicationRunner {
             airportRepository.saveAll(AirportSeedData.airports());
             log.info("Loaded {} airports", airportRepository.count());
         }
-        createUserIfMissing("admin@altairairways.com", "Admin@1234", Role.ADMIN, Title.MR, "Operations", "Control", "AX000000001");
-        createUserIfMissing("demo@altairairways.com", DemoDataSeeder.DEMO_PASSWORD, Role.CUSTOMER, Title.MS, "Ananya", "Sharma", "AX100200300");
+        createUserIfMissing("admin@rythmairways.com", "Admin@1234", Role.ADMIN, Title.MR, "Operations", "Control", "AX000000001");
+        createUserIfMissing("demo@rythmairways.com", DemoDataSeeder.DEMO_PASSWORD, Role.CUSTOMER, Title.MS, "Ananya", "Sharma", "AX100200300");
     }
 
     private void createUserIfMissing(String email, String password, Role role, Title title,

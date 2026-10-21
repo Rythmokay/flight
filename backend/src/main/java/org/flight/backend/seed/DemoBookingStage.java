@@ -1,10 +1,10 @@
 package org.flight.backend.seed;
 
-/** The point in the reservation lifecycle a generated demo booking is left at. */
+/** How far along a demo booking should be when the demo data is created. */
 enum DemoBookingStage {
     /** Seats held, awaiting payment. */
     HELD,
-    /** Hold lapsed without payment. */
+    /** The hold ran out without payment. */
     EXPIRED,
     /** Paid and ticketed, nothing else done yet. */
     TICKETED,
@@ -14,6 +14,6 @@ enum DemoBookingStage {
     CHECKED_IN,
     /** All flights already operated. */
     FLOWN,
-    /** Ticketed then cancelled and refunded. */
+    /** Ticketed, then cancelled and refunded. */
     CANCELLED
 }

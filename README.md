@@ -1,135 +1,381 @@
-# Altair Airways: Flight Reservation System
+# Rythm Airways: Flight Reservation System
 
-A full-stack airline booking application: **Spring Boot 4 (Java 21)** REST API and a **React 19 + Vite** web client.
+A full-stack airline booking application:
+
+- **Backend:** Spring Boot 4 (Java 21) REST API, Spring Data JPA / Hibernate, **PostgreSQL**, Flyway migrations
+- **Frontend:** React 19 + TypeScript + Vite
+- **Payments:** Razorpay Checkout, or a built-in sandbox gateway that needs no account
+
+Customers can search flights, pick fares and seats, pay, manage bookings, check in online and download boarding passes. Staff get an operations console.
+
+> **Just want to run it?** See **[STARTUP.md](STARTUP.md)**: `./scripts/setup.sh` once, then `./scripts/start.sh`.
+
+---
+
+## Contents
+
+1. [Features](#features)
+2. [Requirements](#requirements)
+3. [Setup on a new computer](#setup-on-a-new-computer)
+4. [Demo accounts and test payments](#demo-accounts-and-test-payments)
+5. [Configuration](#configuration)
+6. [Database](#database)
+7. [Project structure](#project-structure)
+8. [Tests](#tests)
+9. [Troubleshooting](#troubleshooting)
+10. [API reference](#api-reference)
+
+---
 
 ## Features
 
 | Area | What it does |
 |---|---|
-| Search | One-way and return search by city, airport or IATA code. Adult, child and infant passengers. Economy and Business cabins. ±3-day low-fare ribbon, departure-time filters, sorting. |
-| Fares | Branded fare families (Saver / Classic / Flex / Business Classic / Business Flex). Each has a booking class (RBD), baggage allowance, change and cancellation fees, seat entitlement and miles earn rate. Prices show base fare plus GST, UDF and ASF. |
-| Booking | Creates a PNR (6-character record locator) with a 20-minute seat hold. Validates passengers against IATA-style rules: ADT/CHD/INF age bands, one infant per adult, MR/MRS/MS/DR vs MSTR/MISS titles. On international routes, passport details are required and must be valid 6 months beyond travel. Meal and assistance SSRs (AVML, VGML, WCHR…). |
-| Seats | Aircraft-specific seat maps (A320neo, A321neo, 737 MAX 8, 787-9) with standard, preferred, extra-legroom and exit-row seats. Fare-based seat pricing. Exit-row eligibility rules. |
-| Payment | Card (Luhn, brand, expiry and CVV checks), UPI and net banking through a pluggable `PaymentGateway`. Successful payment issues 13-digit e-tickets and credits Altair Miles. |
-| Manage booking | Guest access by PNR + last name, or via the account. Seat changes, cancellation with a refund quote, printable itinerary. |
-| Check-in | Online check-in opens 48 h and closes 60 min before departure. Includes a dangerous goods declaration and free seat auto-assignment. Boarding passes carry boarding group, sequence number and an IATA BCBP QR code. |
-| Flight status | Look up by flight number or route. Live status (on time, delayed, boarding, departed, landed). |
-| Accounts | Altair Miles signup/login by email or membership number, tiers (Blue → Platinum), profile and password management. JWT auth. |
-| Operations | Admin console: KPIs, daily departures with load factor, delay/cancel/gate updates, reservation search. |
+| Search | One-way and return trips between 17 airports. Adults, children and infants. Economy and Business. Cheapest-fare date strip, departure-time filters and sorting. |
+| Fares | Saver, Classic, Flex, Business Classic and Business Flex. Each fare has a booking class, baggage allowance, change and cancellation fees, seat entitlement and miles earned. Prices include GST and airport fees. |
+| Booking | Creates a 6-character booking reference (PNR) and holds the seats for 20 minutes. Passenger rules are enforced: age bands, one infant per adult, titles, and passports for international trips. Meal and assistance requests are supported. |
+| Seats | Real seat maps for four aircraft types. Standard, preferred, extra-legroom and exit-row seats, priced by fare. |
+| Payment | Razorpay Checkout (cards, net banking, wallets), or the sandbox gateway. Paying issues 13-digit e-tickets and credits loyalty miles. |
+| Manage booking | Guests use reference + last name; members use their account. Change seats, cancel with an instant refund quote, print the itinerary. |
+| Check-in | Opens 48 hours and closes 60 minutes before departure. Dangerous goods declaration. Boarding passes with a scannable code. |
+| Flight status | Look up by flight number or route; shows delays and cancellations. |
+| Accounts | Rythm Miles sign-up and sign-in, tiers (Blue to Platinum), profile and password. |
+| Operations | Admin console: sales figures, daily departures with load factor, delay/cancel/gate updates, reservation search. |
 
-## Project structure
+---
 
-```
-backend/                      Spring Boot API (Gradle)
-  src/main/java/org/flight/backend/
-    config/                   Security, JWT, typed app properties
-    common/                   Errors, shared enums, utilities
-    auth/  user/              Registration, login, profile
-    airport/  flight/         Airports, schedule, search, pricing, status
-    seat/                     Seat catalogue, occupancy, pricing, selection
-    booking/                  PNR lifecycle, rules, cancellation, hold expiry
-    payment/                  Payments, card validation, gateway abstraction
-    checkin/                  Check-in window, boarding passes, BCBP encoding
-    admin/                    Operations endpoints
-    seed/                     Airports, route network, schedule generator
-frontend/                     React client (Vite)
-  src/
-    api/                      Axios client + one module per resource
-    context/                  Auth and booking-flow state
-    hooks/  utils/            Reusable hooks, formatting, validation
-    components/               ui/, layout/, search/, flights/, booking/, checkin/, account/, admin/
-    pages/                    Route-level screens
-    styles/                   Design tokens and base styles
-```
+## Requirements
 
-## Running locally
+Install these on the new computer:
 
-Requirements: JDK 21 and Node 20+.
+| Tool | Version | Check with | Download |
+|---|---|---|---|
+| Java (JDK) | **21** | `java -version` | [Adoptium Temurin 21](https://adoptium.net/) |
+| Node.js | **20 or newer** | `node -v` | [nodejs.org](https://nodejs.org/) |
+| PostgreSQL | **15 or newer** | `psql --version` | [postgresql.org](https://www.postgresql.org/download/) |
+| *or* Docker Desktop | any recent | `docker --version` | [docker.com](https://www.docker.com/products/docker-desktop/) |
+
+You need **either** PostgreSQL **or** Docker; Docker can run PostgreSQL for you.
+
+You don't need to install Gradle. The project includes a Gradle wrapper (`./gradlew`) that downloads the right version itself.
+
+---
+
+## Setup on a new computer
+
+### 1. Get the code
 
 ```bash
-# 1. API on http://localhost:8080 (H2 file database in backend/data, seeded on first start)
-cd backend
-./gradlew bootRun
+git clone <your-repository-url> flight
+cd flight
+```
 
-# 2. Web app on http://localhost:5173 (proxies /api to the backend;
-#    set API_PROXY_TARGET if the API runs on another port)
+(or unzip the project folder and `cd` into it)
+
+### 2. Start PostgreSQL
+
+Pick **one** option.
+
+**Option A: Docker (easiest)**
+
+```bash
+docker compose up -d
+```
+
+This starts PostgreSQL 17 with database `rythm`, user `rythm` and password `rythm` on port 5432. Your data survives restarts.
+
+**Option B: PostgreSQL installed on your computer**
+
+Create the database and user once:
+
+```bash
+psql -d postgres -c "CREATE ROLE rythm WITH LOGIN PASSWORD 'rythm';"
+psql -d postgres -c "CREATE DATABASE rythm OWNER rythm;"
+```
+
+On Windows, or if `psql -d postgres` asks for a password, run it as the `postgres` superuser: `psql -U postgres -d postgres -c "..."`.
+
+You don't create any tables yourself. The backend creates them automatically (see [Database](#database)).
+
+### 3. Configure the backend
+
+```bash
+cd backend
+cp .env.example .env        # Windows: copy .env.example .env
+```
+
+The defaults in `.env` match the database from step 2, so it works as-is. Edit it if your database settings differ, or to enable Razorpay (see [Configuration](#configuration)).
+
+### 4. Start the backend (API)
+
+```bash
+cd backend
+./gradlew bootRun           # Windows: gradlew.bat bootRun
+```
+
+The first start takes a minute or two: Gradle downloads its dependencies, the tables are created, and about 125,000 rows of demo data are loaded. It's ready when the log shows:
+
+```
+Loaded demo data: 32 bookings for 8 members
+```
+
+The API is now running at **http://localhost:8080**.
+
+### 5. Start the frontend (web app)
+
+Open a **second** terminal:
+
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
+Open **http://localhost:5173** in your browser. The web app sends `/api` requests to the backend on port 8080.
 
-### Demo data
+### Next time
 
-A fresh database is seeded automatically on first start:
+Steps 1–3 are only needed once. After that:
 
-- **Airports and routes:** 17 airports. Every pair of Indian cities has daily non-stop flights, plus international service to Dubai, Doha, Singapore, Bangkok and London.
-- **Schedule:** about 350 flights a day, from 14 days ago to 45 days ahead.
-- **Members:** 8 accounts (all password `Demo@1234`).
-- **Bookings:** 32 bookings covering every state: flown, upcoming, seats chosen, checked in, cancelled and refunded, awaiting payment, expired.
-- **Disruptions:** some of today's flights are delayed and one is cancelled.
-
-| Role | Email | Password | Try |
-|---|---|---|---|
-| Member (Gold) | demo@altairairways.com | Demo@1234 | My trips: a family trip in Business to London, a booking departing tomorrow that is ready for check-in, one already checked in, past and cancelled trips |
-| Members | rahul.verma@ / priya.nair@ / arjun.mehta@ / sara.thomas@ / kabir.singh@ / meera.iyer@example.com | Demo@1234 | Assorted bookings |
-| Operations (admin) | admin@altairairways.com | Admin@1234 | Operations console |
-
-To start over with fresh data, stop the API and delete `backend/data/`.
-
-### Payments
-
-Payments go through **Razorpay Standard Checkout** when Razorpay keys are configured. Otherwise the app falls back to a built-in sandbox gateway.
-
-How the Razorpay flow works:
-1. The backend creates a Razorpay order for the booking total.
-2. The customer pays in Razorpay's checkout window. Card and bank details never reach this server.
-3. The backend verifies the HMAC signature, confirms the payment with Razorpay's API and then issues e-tickets.
-4. Cancellations refund through Razorpay's refund API.
-
-To enable it, create `backend/.env`. This file is git-ignored, so the secret stays out of version control:
-
-```properties
-PAYMENT_PROVIDER=razorpay
-RAZORPAY_KEY_ID=rzp_test_xxxxxxxx
-RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxx
+```bash
+docker compose up -d                 # only if you use Docker for PostgreSQL
+cd backend  && ./gradlew bootRun     # terminal 1
+cd frontend && npm run dev           # terminal 2
 ```
 
-Get test keys from the Razorpay Dashboard under **Test Mode → Account & Settings → API Keys**. In test mode, pick Netbanking and any bank, then click **Success** on Razorpay's test bank page.
+---
 
-Without `backend/.env`, the sandbox gateway is used:
-- `4111 1111 1111 1111` is approved.
-- Cards ending `0002` or `9995` are declined.
-- UPI ID `failure@upi` fails.
+## Demo accounts and test payments
 
-### Configuration
+All demo accounts are created automatically.
 
-All settings are in `backend/src/main/resources/application.yml`:
-- `app.booking.hold-minutes`
-- `app.check-in.*`
-- `app.schedule.days-ahead`
-- airline designator and ticket prefix
+| Role | Email | Password | What to try |
+|---|---|---|---|
+| Member (Gold) | `demo@rythmairways.com` | `Demo@1234` | **My trips:** a booking departing tomorrow ready for check-in, one already checked in, a family Business trip to London, and past, cancelled and unpaid bookings |
+| Members | `rahul.verma@example.com`, `priya.nair@example.com`, `arjun.mehta@example.com`, `sara.thomas@example.com`, `kabir.singh@example.com`, `meera.iyer@example.com` | `Demo@1234` | More bookings in every state |
+| Operations (admin) | `admin@rythmairways.com` | `Admin@1234` | Operations console (menu under your name → Operations console) |
 
-For production, set `JWT_SECRET` and `CORS_ORIGINS`. To use MySQL instead of H2, run with `SPRING_PROFILES_ACTIVE=mysql` and set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD`.
+Members can also sign in with their Rythm Miles number, e.g. `AX100200300`.
+
+**Test payments**
+
+| Gateway | How to pay |
+|---|---|
+| Sandbox (default) | Card `4111 1111 1111 1111`, any future expiry, any CVV. Cards ending `0002` are declined. |
+| Razorpay test mode | Card `5267 3181 8797 5449`, any future expiry, any CVV, any OTP (e.g. `1234`). Or choose **Netbanking**, pick a bank and click **Success**. No real money is charged. |
+
+---
+
+## Configuration
+
+All settings are read from `backend/.env`. Copy `backend/.env.example` to create it.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DB_URL` | `jdbc:postgresql://localhost:5432/rythm?reWriteBatchedInserts=true` | PostgreSQL address. Change the port if your database isn't on 5432. |
+| `DB_USERNAME` / `DB_PASSWORD` | `rythm` / `rythm` | Database login |
+| `JWT_SECRET` | a development value | Secret for signing login tokens. **Set your own random value (32+ characters) for anything public.** |
+| `CORS_ORIGINS` | `http://localhost:5173` | Web app address allowed to call the API |
+| `PAYMENT_PROVIDER` | `sandbox` | `sandbox` or `razorpay` |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | empty | Razorpay API keys, needed when `PAYMENT_PROVIDER=razorpay` |
+
+Other settings (seat hold time, check-in window, schedule length, airline code) are under `app:` in `backend/src/main/resources/application.yml`.
+
+### Enabling Razorpay
+
+1. Sign up at [dashboard.razorpay.com](https://dashboard.razorpay.com). Test mode needs no KYC.
+2. Switch to **Test Mode**, then go to **Account & Settings → API Keys → Generate Key**.
+3. Put the keys in `backend/.env`:
+   ```properties
+   PAYMENT_PROVIDER=razorpay
+   RAZORPAY_KEY_ID=rzp_test_xxxxxxxx
+   RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxx
+   ```
+4. Restart the backend.
+
+How it works:
+1. The backend creates a Razorpay order for the booking total.
+2. The customer pays in Razorpay's window. Card details never reach this server.
+3. The backend verifies Razorpay's signature and confirms the payment with Razorpay's API before issuing tickets.
+4. Cancellations are refunded through Razorpay automatically.
+
+**Never commit `backend/.env`.** It's already listed in `.gitignore`.
+
+---
+
+## Database
+
+### Overview
+
+| | |
+|---|---|
+| Database | PostgreSQL (database `rythm`) |
+| ORM | Spring Data JPA with Hibernate. Entities are the Java classes annotated with `@Entity`. |
+| Schema | Created and versioned by **Flyway** from SQL files in `backend/src/main/resources/db/migration/` |
+| Validation | On start-up Hibernate checks every entity against the real tables (`ddl-auto: validate`) and refuses to start if they differ. Hibernate never changes the schema itself. |
+| Demo data | Inserted by Java seeders (`backend/src/main/java/org/flight/backend/seed/`) on first start, with dates relative to today |
+
+### Tables
+
+| Table | Holds |
+|---|---|
+| `airports` | IATA/ICAO codes, city, country, time zone |
+| `flights` | One row per flight per day: times, aircraft, terminals, gate, status |
+| `flight_fares` | The five fares of each flight: price and seats left |
+| `users` | Members: name, email, BCrypt password hash, Rythm Miles number, tier, miles |
+| `bookings` | One row per booking reference (PNR): status, contact, totals |
+| `booking_segments` | The flights in a booking, with the fare chosen |
+| `passengers` | Names, date of birth, passport, meal and assistance requests, e-ticket number |
+| `ticket_coupons` | One passenger on one flight: seat, price paid, check-in state |
+| `payments` | Payments and refunds (provider, method, Razorpay ids) |
+| `flyway_schema_history` | Created by Flyway; records which migrations have run |
+
+The full definition, with all constraints and indexes, is in `backend/src/main/resources/db/migration/V1__create_schema.sql`.
+
+### Changing the schema
+
+1. Change the entity class, e.g. add a field.
+2. Add a **new** migration file with the next version number, e.g. `V2__add_passenger_email.sql`:
+   ```sql
+   ALTER TABLE passengers ADD COLUMN email VARCHAR(120);
+   ```
+3. Restart the backend. Flyway applies the new file once and records it.
+
+**Never edit a migration that has already run.** Flyway checks every file it has run before and will refuse to start if one changed.
+
+### Looking at the data
+
+```bash
+psql -h localhost -U rythm -d rythm          # password: rythm
+# with Docker: docker exec -it rythm-postgres psql -U rythm -d rythm
+```
+
+```sql
+\dt                                             -- list tables
+SELECT pnr, status, created_at FROM bookings ORDER BY created_at DESC LIMIT 10;
+```
+
+You can also use any database tool (pgAdmin, DBeaver, IntelliJ). Connect with host `localhost`, port `5432`, database `rythm`, user `rythm`, password `rythm`.
+
+### Starting over with fresh demo data
+
+```bash
+# Docker
+docker compose down -v && docker compose up -d
+
+# Installed PostgreSQL
+psql -d postgres -c "DROP DATABASE rythm;" -c "CREATE DATABASE rythm OWNER rythm;"
+```
+
+Then restart the backend; it rebuilds the tables and reloads the demo data.
+
+---
+
+## Project structure
+
+The backend follows the classic **MVC** (Model–View–Controller) layout. The **View** is the React
+web app in `frontend/`, which talks to the backend's controllers over HTTP.
+
+```
+flight/
+├── docker-compose.yml          PostgreSQL for local development
+├── README.md
+├── backend/                    Spring Boot API (Gradle)
+│   ├── .env.example            Settings template (copy to .env)
+│   └── src/main/
+│       ├── resources/
+│       │   ├── application.yml
+│       │   └── db/migration/   Flyway SQL migrations (the database schema)
+│       └── java/org/flight/backend/
+│           ├── controller/     Receives HTTP requests and returns responses (no business logic)
+│           ├── service/        Business rules: pricing, booking, seats, check-in, payments
+│           ├── repository/     Database access (Spring Data JPA)
+│           ├── model/          Entities, one class per database table
+│           │   └── enums/      Fixed lists of values (booking status, cabin class, ...)
+│           ├── dto/
+│           │   ├── request/    Data the app receives (forms, search filters)
+│           │   └── response/   Data the app sends back as JSON
+│           ├── config/         Security, login tokens, typed settings
+│           ├── exception/      Error types and the global error handler
+│           ├── client/         Calls to outside services (Razorpay) and the sandbox payment gateway
+│           ├── seed/           Demo data: airports, route network, schedule, bookings
+│           └── util/           Small helpers (booking references, money rounding, boarding pass barcode)
+└── frontend/                   React + TypeScript web app (Vite)
+    └── src/
+        ├── pages/              One component per screen
+        ├── components/         Reusable pieces: ui/, layout/, search/, flights/, booking/, checkin/, account/, admin/
+        ├── api/                Functions that call the backend
+        ├── types/              TypeScript types for every API response
+        ├── context/            Sign-in state and booking-flow state
+        ├── hooks/              Reusable React hooks
+        ├── utils/              Formatting, validation, constants
+        └── styles/             Design tokens (colours, spacing) and base styles
+```
+
+### How a request flows through the backend
+
+Taking "show my booking" as an example:
+
+1. `controller/BookingController` receives `GET /api/bookings/{pnr}`.
+2. It calls `service/ManageBookingService`. The service checks who may see the booking and loads it through `repository/BookingRepository`.
+3. The repository returns `model/Booking` entities. Hibernate builds the SQL.
+4. `service/BookingMapper` turns the entities into a `dto/response/BookingResponse`.
+5. The controller returns it, and Spring sends it to the browser as JSON.
+
+Rules of thumb:
+- Controllers stay thin.
+- Business rules live in services.
+- Only repositories talk to the database.
+- Entities never leave the backend; DTOs do.
 
 ## Tests
 
 ```bash
-cd backend && ./gradlew test     # unit tests + search → book → pay → cancel integration test
-cd frontend && npm run build && npm run lint
+cd backend
+./gradlew test                       # unit tests + a search → book → pay → cancel test
+
+cd frontend
+npm run typecheck                    # TypeScript type check
+npm run build                        # type check + production build
+npm run lint
 ```
 
-## Main API endpoints
+The backend tests use an in-memory H2 database, so they run without PostgreSQL.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Connection to localhost:5432 refused` | PostgreSQL isn't running. Run `docker compose up -d`, or start your installed PostgreSQL. |
+| `password authentication failed for user "rythm"` | The user doesn't exist or has a different password. Repeat setup step 2, or fix `DB_USERNAME`/`DB_PASSWORD` in `backend/.env`. |
+| `database "rythm" does not exist` | Create it (setup step 2). |
+| Port 5432 already used when starting Docker | Another PostgreSQL is running. Start Docker on another port with `POSTGRES_PORT=5433 docker compose up -d`, then set `DB_URL=jdbc:postgresql://localhost:5433/rythm?reWriteBatchedInserts=true` in `backend/.env`. |
+| `Port 8080 was already in use` | Another program uses port 8080. Stop it, or add `SERVER_PORT=8081` to `backend/.env` and start the frontend with `API_PROXY_TARGET=http://localhost:8081 npm run dev`. |
+| `Schema-validation: missing column ...` | An entity was changed without a migration. Add a new `V…__.sql` migration (see [Changing the schema](#changing-the-schema)). |
+| `Migration checksum mismatch` | A migration file that already ran was edited. Undo the edit and put the change in a new migration, or reset the database. |
+| `Unsupported class file major version` / Gradle toolchain errors | Java 21 isn't the active JDK. Check `java -version`. |
+| Blank page or `504 (Outdated Optimize Dep)` in the browser console | Vite's cache is stale (usually after reinstalling packages). Stop `npm run dev`, then run `npm run dev -- --force`. |
+| `npm ERR! EACCES` / permission errors | Your npm cache has files owned by root. Fix it with `sudo chown -R $(id -u):$(id -g) ~/.npm`, then run `npm install` again. |
+| Razorpay card field clears or shows "invalid card number" | Use test card `5267 3181 8797 5449`. Turn off browser shields or ad blockers (e.g. Brave Shields) for `localhost`. |
+
+---
+
+## API reference
 
 ```
-POST /api/auth/register | /api/auth/login        GET|PUT /api/users/me
-GET  /api/airports?q=                            GET /api/flights/search | /low-fares | /status
-POST /api/bookings          GET /api/bookings    GET /api/bookings/{pnr}?lastName=
-GET  /api/bookings/{pnr}/segments/{id}/seat-map  PUT /api/bookings/{pnr}/seats
-POST /api/bookings/{pnr}/payment/razorpay-order  POST /api/bookings/{pnr}/payment/razorpay-verify
-POST /api/bookings/{pnr}/payment (sandbox only)  GET /api/bookings/{pnr}/cancellation-quote
+POST /api/auth/register | /api/auth/login        GET|PUT /api/users/me    PUT /api/users/me/password
+GET  /api/airports?q=     GET /api/airports/{code}/destinations
+GET  /api/flights/search | /api/flights/low-fares | /api/flights/status
+POST /api/bookings        GET /api/bookings       GET /api/bookings/{pnr}?lastName=
+GET  /api/bookings/{pnr}/segments/{id}/seat-map   PUT /api/bookings/{pnr}/seats
 GET  /api/payments/config
-POST /api/bookings/{pnr}/cancel
+POST /api/bookings/{pnr}/payment/razorpay-order   POST /api/bookings/{pnr}/payment/razorpay-verify
+POST /api/bookings/{pnr}/payment                  (sandbox gateway only)
+GET  /api/bookings/{pnr}/cancellation-quote       POST /api/bookings/{pnr}/cancel
 POST /api/check-in/retrieve   POST /api/check-in/{pnr}/segments/{id}   GET /api/check-in/{pnr}/boarding-passes
-GET  /api/admin/dashboard | /api/admin/flights?date= | /api/admin/bookings   PATCH /api/admin/flights/{id}
+GET  /api/admin/dashboard | /api/admin/flights?date= | /api/admin/bookings?status=&q=   PATCH /api/admin/flights/{id}
 ```
+
+Guests access a booking by adding `?lastName=` (a passenger's last name); signed-in members send their login token instead.

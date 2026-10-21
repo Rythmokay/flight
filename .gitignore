@@ -5,7 +5,7 @@ build/
 .gradle/
 out/
 
-# Local H2 database (re-seeded on start)
+# Old local H2 database files (the app now uses PostgreSQL)
 backend/data/
 
 # Environment and logs
@@ -21,3 +21,6 @@ backend/data/
 # Downloaded provider credentials
 razorpay_*keys*.csv
 *.pem
+
+# Output of ./scripts/start.sh
+logs/
