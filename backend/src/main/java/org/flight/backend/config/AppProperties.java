@@ -1,0 +1,41 @@
+package org.flight.backend.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.util.List;
+
+/**
+ * Strongly typed view of the {@code app.*} configuration tree.
+ */
+@ConfigurationProperties(prefix = "app")
+public record AppProperties(
+        Airline airline,
+        Security security,
+        Cors cors,
+        Booking booking,
+        CheckIn checkIn,
+        Schedule schedule
+) {
+
+    public record Airline(String name, String designator, String ticketPrefix, String currency) {
+    }
+
+    public record Security(String jwtSecret, long tokenValidityMinutes) {
+    }
+
+    public record Cors(List<String> allowedOrigins) {
+    }
+
+    public record Booking(int holdMinutes, int maxPassengers) {
+    }
+
+    public record CheckIn(int opensHoursBeforeDeparture, int closesMinutesBeforeDeparture) {
+    }
+
+    /**
+     * @param daysAhead  how far ahead the schedule is open for sale
+     * @param daysBehind how many past days of operated flights are kept (for trip history)
+     */
+    public record Schedule(int daysAhead, int daysBehind) {
+    }
+}

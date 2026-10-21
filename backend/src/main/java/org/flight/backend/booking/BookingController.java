@@ -1,0 +1,86 @@
+package org.flight.backend.booking;
+
+import jakarta.validation.Valid;
+import org.flight.backend.booking.dto.*;
+import org.flight.backend.payment.dto.PaymentRequest;
+import org.flight.backend.payment.dto.PaymentResponse;
+import org.flight.backend.seat.dto.SeatMapResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * Reservation endpoints. Creating and listing bookings requires a signed-in member; operations on a
+ * specific record locator are also available to guests who supply a passenger's last name.
+ */
+@RestController
+@RequestMapping("/api/bookings")
+public class BookingController {
+
+    private final BookingService bookingService;
+    private final ManageBookingService manageBookingService;
+
+    public BookingController(BookingService bookingService, ManageBookingService manageBookingService) {
+        this.bookingService = bookingService;
+        this.manageBookingService = manageBookingService;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public BookingResponse create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateBookingRequest request) {
+        return bookingService.create(Long.valueOf(jwt.getSubject()), request);
+    }
+
+    @GetMapping
+    public List<BookingListItem> myBookings(@AuthenticationPrincipal Jwt jwt) {
+        return bookingService.listForUser(Long.valueOf(jwt.getSubject()));
+    }
+
+    @GetMapping("/{pnr}")
+    public BookingResponse get(@PathVariable String pnr,
+                               @RequestParam(required = false) String lastName,
+                               @AuthenticationPrincipal Jwt jwt) {
+        return manageBookingService.get(pnr, jwt, lastName);
+    }
+
+    @GetMapping("/{pnr}/segments/{segmentId}/seat-map")
+    public SeatMapResponse seatMap(@PathVariable String pnr,
+                                   @PathVariable Long segmentId,
+                                   @RequestParam(required = false) String lastName,
+                                   @AuthenticationPrincipal Jwt jwt) {
+        return manageBookingService.seatMap(pnr, segmentId, jwt, lastName);
+    }
+
+    @PutMapping("/{pnr}/seats")
+    public BookingResponse assignSeats(@PathVariable String pnr,
+                                       @RequestParam(required = false) String lastName,
+                                       @Valid @RequestBody SeatAssignmentRequest request,
+                                       @AuthenticationPrincipal Jwt jwt) {
+        return manageBookingService.assignSeats(pnr, request, jwt, lastName);
+    }
+
+    @PostMapping("/{pnr}/payment")
+    public PaymentResponse pay(@PathVariable String pnr,
+                               @RequestParam(required = false) String lastName,
+                               @Valid @RequestBody PaymentRequest request,
+                               @AuthenticationPrincipal Jwt jwt) {
+        return manageBookingService.pay(pnr, request, jwt, lastName);
+    }
+
+    @GetMapping("/{pnr}/cancellation-quote")
+    public CancellationQuote cancellationQuote(@PathVariable String pnr,
+                                               @RequestParam(required = false) String lastName,
+                                               @AuthenticationPrincipal Jwt jwt) {
+        return manageBookingService.cancellationQuote(pnr, jwt, lastName);
+    }
+
+    @PostMapping("/{pnr}/cancel")
+    public BookingResponse cancel(@PathVariable String pnr,
+                                  @RequestParam(required = false) String lastName,
+                                  @AuthenticationPrincipal Jwt jwt) {
+        return manageBookingService.cancel(pnr, jwt, lastName);
+    }
+}

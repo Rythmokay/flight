@@ -1,0 +1,146 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-16);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--gray-600);
+}
+
+.tabActive {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.count {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--gray-100);
+  font-size: var(--text-xs);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.trip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px 24px;
+  gap: var(--space-6);
+  align-items: center;
+  padding: var(--space-5) var(--space-6);
+  background: var(--white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  color: var(--gray-950);
+}
+
+.trip:hover {
+  border-color: var(--ink);
+  box-shadow: var(--shadow-md);
+  text-decoration: none;
+}
+
+.tripHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tripHeader h2 {
+  font-size: var(--text-lg);
+  color: var(--ink);
+}
+
+.legs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.legs li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.legDate {
+  min-width: 140px;
+  color: var(--gray-700);
+}
+
+.legFlight {
+  color: var(--color-text-muted);
+}
+
+.tripMeta {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.pnrLabel {
+  font-size: 11px;
+}
+
+.pnr {
+  font-size: var(--text-xl);
+  letter-spacing: 0.1em;
+  color: var(--ink);
+}
+
+.arrow {
+  color: var(--gray-400);
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+@media (max-width: 720px) {
+  .trip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  .arrow {
+    display: none;
+  }
+  .tabs {
+    overflow-x: auto;
+  }
+  .tab {
+    white-space: nowrap;
+  }
+}

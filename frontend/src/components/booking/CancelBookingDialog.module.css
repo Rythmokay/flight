@@ -1,0 +1,12 @@
+.notes {
+  margin: var(--space-4) 0 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--gray-700);
+}
+
+.warning {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}

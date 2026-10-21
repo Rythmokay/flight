@@ -1,0 +1,13 @@
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 880px;
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-16);
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-start;
+}

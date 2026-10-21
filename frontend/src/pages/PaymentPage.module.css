@@ -1,0 +1,58 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.title {
+  font-size: var(--text-2xl);
+  color: var(--ink);
+}
+
+.subtitle {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.travellers {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.travellers li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--gray-100);
+  font-size: var(--text-sm);
+}
+
+.travellers li:first-child {
+  padding-top: 0;
+}
+
+.travellers li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.travellers span {
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+.alert {
+  margin-bottom: var(--space-5);
+}
+
+.totalNote {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}

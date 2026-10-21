@@ -1,0 +1,19 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.gradle/
+out/
+
+# Local H2 database (re-seeded on start)
+backend/data/
+
+# Environment and logs
+.env
+*.log
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store

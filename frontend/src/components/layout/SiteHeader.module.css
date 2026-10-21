@@ -1,0 +1,241 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: var(--header-height);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1;
+}
+
+.navLink {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--gray-600);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.navLink:hover {
+  color: var(--ink);
+  background: var(--gray-50);
+  text-decoration: none;
+}
+
+.active {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.active:hover {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.authLinks {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.signIn,
+.join {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.signIn {
+  color: var(--ink);
+}
+
+.join {
+  background: var(--primary);
+  color: var(--white);
+}
+
+.signIn:hover,
+.join:hover {
+  text-decoration: none;
+}
+
+.signIn:hover {
+  background: var(--gray-50);
+}
+
+.join:hover {
+  background: var(--primary-hover);
+}
+
+.menuWrapper {
+  position: relative;
+}
+
+.memberButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 8px 4px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--white);
+  color: var(--gray-600);
+}
+
+.memberButton:hover {
+  border-color: var(--gray-300);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
+.memberText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+}
+
+.memberName {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.memberTier {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 250px;
+  padding: var(--space-2);
+  background: var(--white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.menuHeader {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+}
+
+.menuHeader span {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 9px var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--gray-700);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.menuItem:hover {
+  background: var(--gray-50);
+  text-decoration: none;
+}
+
+.mobileToggle {
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+}
+
+@media (max-width: 960px) {
+  .memberText {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .inner {
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .mobileToggle {
+    display: grid;
+  }
+
+  .nav {
+    display: none;
+    position: absolute;
+    top: var(--header-height);
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    background: var(--white);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: var(--shadow-md);
+  }
+
+  .navOpen {
+    display: flex;
+  }
+
+  .navLink {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .join {
+    display: none;
+  }
+}

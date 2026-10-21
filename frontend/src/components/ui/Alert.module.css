@@ -1,0 +1,56 @@
+.alert {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid;
+  font-size: var(--text-sm);
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.title + .text {
+  margin-top: 2px;
+}
+
+.action {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.info {
+  background: var(--blue-50);
+  border-color: #c9dbf7;
+  color: #12386e;
+}
+
+.success {
+  background: var(--green-50);
+  border-color: #c3e6d0;
+  color: var(--green-700);
+}
+
+.warning {
+  background: var(--amber-50);
+  border-color: #f2dcb3;
+  color: var(--amber-700);
+}
+
+.danger {
+  background: var(--red-50);
+  border-color: #f3c9c9;
+  color: var(--red-700);
+}
