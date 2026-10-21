@@ -4,6 +4,9 @@ import jakarta.validation.Valid;
 import org.flight.backend.booking.dto.*;
 import org.flight.backend.payment.dto.PaymentRequest;
 import org.flight.backend.payment.dto.PaymentResponse;
+import org.flight.backend.payment.dto.RazorpayOrderRequest;
+import org.flight.backend.payment.dto.RazorpayOrderResponse;
+import org.flight.backend.payment.dto.RazorpayVerifyRequest;
 import org.flight.backend.seat.dto.SeatMapResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -68,6 +71,22 @@ public class BookingController {
                                @Valid @RequestBody PaymentRequest request,
                                @AuthenticationPrincipal Jwt jwt) {
         return manageBookingService.pay(pnr, request, jwt, lastName);
+    }
+
+    @PostMapping("/{pnr}/payment/razorpay-order")
+    public RazorpayOrderResponse createRazorpayOrder(@PathVariable String pnr,
+                                                     @RequestParam(required = false) String lastName,
+                                                     @Valid @RequestBody RazorpayOrderRequest request,
+                                                     @AuthenticationPrincipal Jwt jwt) {
+        return manageBookingService.createRazorpayOrder(pnr, jwt, lastName);
+    }
+
+    @PostMapping("/{pnr}/payment/razorpay-verify")
+    public PaymentResponse verifyRazorpayPayment(@PathVariable String pnr,
+                                                 @RequestParam(required = false) String lastName,
+                                                 @Valid @RequestBody RazorpayVerifyRequest request,
+                                                 @AuthenticationPrincipal Jwt jwt) {
+        return manageBookingService.verifyRazorpayPayment(pnr, request, jwt, lastName);
     }
 
     @GetMapping("/{pnr}/cancellation-quote")

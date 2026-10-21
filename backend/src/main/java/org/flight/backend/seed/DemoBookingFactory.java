@@ -267,6 +267,7 @@ class DemoBookingFactory {
             case CARD -> "Visa •••• 4242";
             case UPI -> "UPI " + booking.getUser().getFirstName().toLowerCase() + "@okhdfcbank";
             case NET_BANKING -> "Net banking - HDFC Bank";
+            case WALLET, OTHER -> "Wallet - Paytm";
         });
         payment.setAmount(booking.getTotalAmount());
         payment.setCurrency(booking.getCurrency());

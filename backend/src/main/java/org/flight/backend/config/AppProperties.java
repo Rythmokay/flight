@@ -14,7 +14,8 @@ public record AppProperties(
         Cors cors,
         Booking booking,
         CheckIn checkIn,
-        Schedule schedule
+        Schedule schedule,
+        Payments payments
 ) {
 
     public record Airline(String name, String designator, String ticketPrefix, String currency) {
@@ -30,6 +31,19 @@ public record AppProperties(
     }
 
     public record CheckIn(int opensHoursBeforeDeparture, int closesMinutesBeforeDeparture) {
+    }
+
+    /**
+     * @param provider which payment provider takes payments: sandbox (built-in simulator) or razorpay
+     */
+    public record Payments(String provider, Razorpay razorpay) {
+
+        public boolean razorpayEnabled() {
+            return "razorpay".equalsIgnoreCase(provider);
+        }
+    }
+
+    public record Razorpay(String keyId, String keySecret) {
     }
 
     /**

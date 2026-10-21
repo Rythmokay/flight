@@ -25,7 +25,12 @@ public class Payment {
     private Booking booking;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 12)
+    @Column(nullable = false, length = 10)
+    private PaymentProvider provider = PaymentProvider.SANDBOX;
+
+    /** Known once the customer has paid; null while a provider checkout is pending. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 12)
     private PaymentMethod method;
 
     /** Masked payment instrument, e.g. "Visa •••• 4242". Full card data is never stored. */
@@ -44,6 +49,14 @@ public class Payment {
 
     @Column(length = 40)
     private String transactionReference;
+
+    /** Provider order id, e.g. Razorpay order_xxx. */
+    @Column(length = 40, unique = true)
+    private String providerOrderId;
+
+    /** Provider payment id, e.g. Razorpay pay_xxx; needed for refunds. */
+    @Column(length = 40)
+    private String providerPaymentId;
 
     @Column(length = 200)
     private String failureReason;

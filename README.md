@@ -77,11 +77,30 @@ A fresh database is seeded automatically on first start:
 
 To start over with fresh data, stop the API and delete `backend/data/`.
 
-### Sandbox payments
+### Payments
 
-- `4111 1111 1111 1111` with any future expiry and CVV is approved.
-- Cards ending `0002` are declined, and cards ending `9995` fail for insufficient funds.
-- UPI ID `failure@upi` is declined.
+Payments go through **Razorpay Standard Checkout** when Razorpay keys are configured. Otherwise the app falls back to a built-in sandbox gateway.
+
+How the Razorpay flow works:
+1. The backend creates a Razorpay order for the booking total.
+2. The customer pays in Razorpay's checkout window. Card and bank details never reach this server.
+3. The backend verifies the HMAC signature, confirms the payment with Razorpay's API and then issues e-tickets.
+4. Cancellations refund through Razorpay's refund API.
+
+To enable it, create `backend/.env`. This file is git-ignored, so the secret stays out of version control:
+
+```properties
+PAYMENT_PROVIDER=razorpay
+RAZORPAY_KEY_ID=rzp_test_xxxxxxxx
+RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxx
+```
+
+Get test keys from the Razorpay Dashboard under **Test Mode → Account & Settings → API Keys**. In test mode, pick Netbanking and any bank, then click **Success** on Razorpay's test bank page.
+
+Without `backend/.env`, the sandbox gateway is used:
+- `4111 1111 1111 1111` is approved.
+- Cards ending `0002` or `9995` are declined.
+- UPI ID `failure@upi` fails.
 
 ### Configuration
 
@@ -107,7 +126,9 @@ POST /api/auth/register | /api/auth/login        GET|PUT /api/users/me
 GET  /api/airports?q=                            GET /api/flights/search | /low-fares | /status
 POST /api/bookings          GET /api/bookings    GET /api/bookings/{pnr}?lastName=
 GET  /api/bookings/{pnr}/segments/{id}/seat-map  PUT /api/bookings/{pnr}/seats
-POST /api/bookings/{pnr}/payment                 GET /api/bookings/{pnr}/cancellation-quote
+POST /api/bookings/{pnr}/payment/razorpay-order  POST /api/bookings/{pnr}/payment/razorpay-verify
+POST /api/bookings/{pnr}/payment (sandbox only)  GET /api/bookings/{pnr}/cancellation-quote
+GET  /api/payments/config
 POST /api/bookings/{pnr}/cancel
 POST /api/check-in/retrieve   POST /api/check-in/{pnr}/segments/{id}   GET /api/check-in/{pnr}/boarding-passes
 GET  /api/admin/dashboard | /api/admin/flights?date= | /api/admin/bookings   PATCH /api/admin/flights/{id}

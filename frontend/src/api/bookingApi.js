@@ -13,6 +13,10 @@ export const bookingApi = {
     client.put(`/bookings/${pnr}/seats`, { assignments }, withLastName(lastName)).then((r) => r.data),
   pay: (pnr, payment, lastName) =>
     client.post(`/bookings/${pnr}/payment`, payment, withLastName(lastName)).then((r) => r.data),
+  createRazorpayOrder: (pnr, lastName) =>
+    client.post(`/bookings/${pnr}/payment/razorpay-order`, { acceptFareRules: true }, withLastName(lastName)).then((r) => r.data),
+  verifyRazorpayPayment: (pnr, payload, lastName) =>
+    client.post(`/bookings/${pnr}/payment/razorpay-verify`, payload, withLastName(lastName)).then((r) => r.data),
   cancellationQuote: (pnr, lastName) =>
     client.get(`/bookings/${pnr}/cancellation-quote`, withLastName(lastName)).then((r) => r.data),
   cancel: (pnr, lastName) => client.post(`/bookings/${pnr}/cancel`, null, withLastName(lastName)).then((r) => r.data),

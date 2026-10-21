@@ -5,10 +5,12 @@ import org.flight.backend.booking.TicketingService;
 import org.flight.backend.booking.model.Booking;
 import org.flight.backend.booking.model.BookingStatus;
 import org.flight.backend.common.exception.BusinessRuleException;
+import org.flight.backend.config.AppProperties;
 import org.flight.backend.payment.dto.PaymentRequest;
 import org.flight.backend.payment.gateway.ChargeRequest;
 import org.flight.backend.payment.gateway.GatewayResult;
 import org.flight.backend.payment.gateway.PaymentGateway;
+import org.flight.backend.payment.razorpay.RazorpayClient;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -32,14 +34,19 @@ public class PaymentService {
     private final CardValidator cardValidator;
     private final TicketingService ticketingService;
     private final BookingRules bookingRules;
+    private final RazorpayClient razorpay;
+    private final AppProperties properties;
 
     public PaymentService(PaymentRepository paymentRepository, PaymentGateway gateway, CardValidator cardValidator,
-                          TicketingService ticketingService, BookingRules bookingRules) {
+                          TicketingService ticketingService, BookingRules bookingRules, RazorpayClient razorpay,
+                          AppProperties properties) {
         this.paymentRepository = paymentRepository;
         this.gateway = gateway;
         this.cardValidator = cardValidator;
         this.ticketingService = ticketingService;
         this.bookingRules = bookingRules;
+        this.razorpay = razorpay;
+        this.properties = properties;
     }
 
     /**
@@ -47,6 +54,9 @@ public class PaymentService {
      * reported without an exception so the customer can retry while the hold is still valid.
      */
     public PaymentOutcome pay(Booking booking, PaymentRequest request) {
+        if (properties.payments().razorpayEnabled()) {
+            throw new BusinessRuleException("USE_RAZORPAY", "Please complete payment through Razorpay checkout");
+        }
         if (booking.getStatus() == BookingStatus.CONFIRMED) {
             throw new BusinessRuleException("ALREADY_PAID", "This booking has already been paid for and ticketed");
         }
@@ -90,9 +100,13 @@ public class PaymentService {
         Payment payment = latestSettledPayment(booking)
                 .orElseThrow(() -> new BusinessRuleException("NO_PAYMENT", "No payment found to refund"));
         if (amount.signum() > 0) {
-            GatewayResult result = gateway.refund(payment.getTransactionReference(), amount);
-            if (!result.approved()) {
-                throw new BusinessRuleException("REFUND_FAILED", "We could not process your refund. Please contact us.");
+            if (payment.getProvider() == PaymentProvider.RAZORPAY) {
+                razorpay.refund(payment.getProviderPaymentId(), amount);
+            } else {
+                GatewayResult result = gateway.refund(payment.getTransactionReference(), amount);
+                if (!result.approved()) {
+                    throw new BusinessRuleException("REFUND_FAILED", "We could not process your refund. Please contact us.");
+                }
             }
         }
         payment.setRefundedAmount(amount);
@@ -123,6 +137,8 @@ public class PaymentService {
                 }
                 yield new Instrument(request.bankCode(), "Net banking - " + bank);
             }
+            case WALLET, OTHER -> throw new BusinessRuleException("METHOD_UNSUPPORTED",
+                    "This payment method is not available in sandbox mode");
         };
     }
 

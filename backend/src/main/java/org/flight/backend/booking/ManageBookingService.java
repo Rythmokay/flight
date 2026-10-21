@@ -7,6 +7,10 @@ import org.flight.backend.booking.model.Booking;
 import org.flight.backend.payment.PaymentService;
 import org.flight.backend.payment.dto.PaymentRequest;
 import org.flight.backend.payment.dto.PaymentResponse;
+import org.flight.backend.payment.dto.RazorpayOrderResponse;
+import org.flight.backend.payment.dto.RazorpayVerifyRequest;
+import org.flight.backend.payment.razorpay.RazorpayCheckoutService;
+import org.flight.backend.common.exception.BusinessRuleException;
 import org.flight.backend.seat.SeatSelectionService;
 import org.flight.backend.seat.dto.SeatMapResponse;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -25,15 +29,30 @@ public class ManageBookingService {
     private final SeatSelectionService seatSelectionService;
     private final PaymentService paymentService;
     private final CancellationService cancellationService;
+    private final RazorpayCheckoutService razorpayCheckoutService;
 
     public ManageBookingService(BookingAccessService accessService, BookingService bookingService,
                                 SeatSelectionService seatSelectionService, PaymentService paymentService,
-                                CancellationService cancellationService) {
+                                CancellationService cancellationService,
+                                RazorpayCheckoutService razorpayCheckoutService) {
         this.accessService = accessService;
         this.bookingService = bookingService;
         this.seatSelectionService = seatSelectionService;
         this.paymentService = paymentService;
         this.cancellationService = cancellationService;
+        this.razorpayCheckoutService = razorpayCheckoutService;
+    }
+
+    @Transactional
+    public RazorpayOrderResponse createRazorpayOrder(String pnr, Jwt jwt, String lastName) {
+        return razorpayCheckoutService.createOrder(accessService.resolve(pnr, jwt, lastName));
+    }
+
+    @Transactional(noRollbackFor = BusinessRuleException.class)
+    public PaymentResponse verifyRazorpayPayment(String pnr, RazorpayVerifyRequest request, Jwt jwt, String lastName) {
+        Booking booking = accessService.resolve(pnr, jwt, lastName);
+        PaymentService.PaymentOutcome outcome = razorpayCheckoutService.verifyAndTicket(booking, request);
+        return new PaymentResponse(outcome.approved(), outcome.message(), bookingService.toResponse(booking));
     }
 
     @Transactional(readOnly = true)

@@ -17,3 +17,7 @@ backend/data/
 .vscode/
 *.iml
 .DS_Store
+
+# Downloaded provider credentials
+razorpay_*keys*.csv
+*.pem

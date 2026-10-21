@@ -6,5 +6,7 @@ spring:
       ddl-auto: create-drop
 
 app:
+  payments:
+    provider: sandbox
   schedule:
     days-ahead: 5

@@ -6,6 +6,8 @@ import java.util.Optional;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
+    Optional<Payment> findByProviderOrderId(String providerOrderId);
+
     Optional<Payment> findFirstByBookingIdAndStatusInOrderByCreatedAtDesc(Long bookingId,
                                                                           java.util.Collection<PaymentStatus> statuses);
 }

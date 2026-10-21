@@ -2,17 +2,20 @@ import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { CreditCard } from 'lucide-react'
 import { bookingApi } from '../api/bookingApi'
+import { paymentApi } from '../api/paymentApi'
 import BookingStepper from '../components/layout/BookingStepper'
 import SplitLayout from '../components/layout/SplitLayout'
 import BookingSummary from '../components/booking/BookingSummary'
 import HoldTimer from '../components/booking/HoldTimer'
 import PaymentForm from '../components/booking/PaymentForm'
+import RazorpayCheckout from '../components/booking/RazorpayCheckout'
 import Alert from '../components/ui/Alert'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import EmptyState from '../components/ui/EmptyState'
 import PageLoader from '../components/ui/PageLoader'
 import { useBookingFlow } from '../context/BookingFlowContext'
+import { useAsync } from '../hooks/useAsync'
 import { useBooking } from '../hooks/useBooking'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { parseApiError } from '../utils/errors'
@@ -29,8 +32,9 @@ export default function PaymentPage() {
   const [paymentError, setPaymentError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
   const [expired, setExpired] = useState(false)
+  const { data: paymentConfig, loading: configLoading } = useAsync(() => paymentApi.config(), [])
 
-  if (loading) return <PageLoader />
+  if (loading || configLoading) return <PageLoader />
   if (error) {
     return (
       <div className="container">
@@ -52,6 +56,11 @@ export default function PaymentPage() {
     )
   }
 
+  const onPaid = () => {
+    reset()
+    navigate(`/booking/${pnr}/confirmation`, { replace: true })
+  }
+
   const pay = async (payment) => {
     setSubmitting(true)
     setPaymentError(null)
@@ -59,8 +68,7 @@ export default function PaymentPage() {
     try {
       const result = await bookingApi.pay(pnr, payment, lastName)
       if (result.approved) {
-        reset()
-        navigate(`/booking/${pnr}/confirmation`, { replace: true })
+        onPaid()
       } else {
         setPaymentError(result.message || 'Your payment was declined. Please try another payment method.')
       }
@@ -109,17 +117,31 @@ export default function PaymentPage() {
               {paymentError}
             </Alert>
           )}
-          <Alert tone="info" title="Sandbox payments" className={styles.alert}>
-            Use card 4111 1111 1111 1111 with any future expiry and CVV. Cards ending 0002 are declined; UPI ID failure@upi
-            fails.
-          </Alert>
-          <PaymentForm
-            amount={booking.totalAmount}
-            currency={booking.currency}
-            submitting={submitting}
-            serverErrors={fieldErrors}
-            onSubmit={pay}
-          />
+          {paymentConfig?.provider === 'RAZORPAY' ? (
+            <>
+              {paymentConfig.testMode && (
+                <Alert tone="info" title="Razorpay test mode" className={styles.alert}>
+                  No real money is charged. Use card 5267 3181 8797 5449 with any future expiry, any CVV and any OTP (e.g.
+                  1234), or choose Netbanking and click Success on the test bank page.
+                </Alert>
+              )}
+              <RazorpayCheckout booking={booking} lastName={lastName} onSuccess={onPaid} onError={setPaymentError} />
+            </>
+          ) : (
+            <>
+              <Alert tone="info" title="Sandbox payments" className={styles.alert}>
+                Use card 4111 1111 1111 1111 with any future expiry and CVV. Cards ending 0002 are declined; UPI ID
+                failure@upi fails.
+              </Alert>
+              <PaymentForm
+                amount={booking.totalAmount}
+                currency={booking.currency}
+                submitting={submitting}
+                serverErrors={fieldErrors}
+                onSubmit={pay}
+              />
+            </>
+          )}
         </Card>
 
         <p className={styles.totalNote}>

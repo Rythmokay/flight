@@ -40,7 +40,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/airports/**", "/api/flights/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/airports/**", "/api/flights/**", "/api/payments/config").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/bookings").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/bookings").authenticated()
                         .requestMatchers("/api/bookings/*", "/api/bookings/*/**", "/api/check-in/**").permitAll()
