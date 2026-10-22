@@ -54,7 +54,7 @@ public class DataSeeder implements ApplicationRunner {
             log.info("Loaded {} airports", airportRepository.count());
         }
         createUserIfMissing("admin@rythmairways.com", "Admin@1234", Role.ADMIN, Title.MR, "Operations", "Control", "AX000000001");
-        createUserIfMissing("demo@rythmairways.com", DemoDataSeeder.DEMO_PASSWORD, Role.CUSTOMER, Title.MS, "Ananya", "Sharma", "AX100200300");
+        createUserIfMissing("demo@rythmairways.com", DemoDataSeeder.DEMO_PASSWORD, Role.CUSTOMER, Title.MR, "Rythm", "Jagga", "AX100200300");
     }
 
     private void createUserIfMissing(String email, String password, Role role, Title title,

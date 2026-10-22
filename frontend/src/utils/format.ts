@@ -102,7 +102,7 @@ export function formatEnum(value: string | null | undefined): string {
     .join(' ')
 }
 
-/** { title: 'MS', firstName: 'Ananya', lastName: 'Sharma' } -> "Ms Ananya Sharma" */
+/** { title: 'MR', firstName: 'Rythm', lastName: 'Jagga' } -> "Mr Rythm Jagga" */
 export function passengerName(person: { title: Title; firstName: string; lastName: string }): string {
   return `${titleCase(person.title)} ${person.firstName} ${person.lastName}`
 }

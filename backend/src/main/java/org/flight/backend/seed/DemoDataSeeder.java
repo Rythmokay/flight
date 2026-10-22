@@ -85,11 +85,11 @@ public class DemoDataSeeder {
         log.info("Loaded demo data: {} bookings for {} members", bookingRepository.count(), userRepository.count());
     }
 
-    /** Ananya Sharma: one booking for every situation the customer screens handle. */
+    /** Rythm Jagga: one booking for every situation the customer screens handle. */
     private void seedDemoMember() {
         User user = userRepository.findByEmailIgnoreCase("demo@rythmairways.com").orElseThrow();
         String loyaltyNumber = user.getLoyaltyNumber();
-        DemoTraveller ananya = DemoTraveller.adult(Title.MS, "Ananya", "Sharma", LocalDate.of(1992, 4, 18), loyaltyNumber, "Z4821937");
+        DemoTraveller rythm = DemoTraveller.adult(Title.MR, "Rythm", "Jagga", LocalDate.of(1992, 4, 18), loyaltyNumber, "Z4821937");
         DemoTraveller rohan = DemoTraveller.adult(Title.MR, "Rohan", "Sharma", LocalDate.of(1990, 1, 2), null, "Z5532018");
         DemoTraveller aarav = DemoTraveller.child(Title.MSTR, "Aarav", "Sharma", LocalDate.of(2018, 6, 10), "Z7710245");
         DemoTraveller diya = DemoTraveller.infant(Title.MISS, "Diya", "Sharma", LocalDate.now().minusMonths(9), "Z9902113");
@@ -98,35 +98,35 @@ public class DemoDataSeeder {
         // Past trips
         DemoLeg goaOutbound = new DemoLeg("DEL", "GOI", -12, 0, FareFamily.ECONOMY_CLASSIC);
         DemoLeg goaReturn = new DemoLeg("GOI", "DEL", -8, 1, FareFamily.ECONOMY_CLASSIC);
-        factory.create(user, DemoBookingStage.FLOWN, PaymentMethod.CARD, List.of(goaOutbound, goaReturn), List.of(ananya, rohan));
+        factory.create(user, DemoBookingStage.FLOWN, PaymentMethod.CARD, List.of(goaOutbound, goaReturn), List.of(rythm, rohan));
 
         DemoLeg dubaiFlight = new DemoLeg("BOM", "DXB", -5, 0, FareFamily.ECONOMY_FLEX);
-        factory.create(user, DemoBookingStage.FLOWN, PaymentMethod.UPI, List.of(dubaiFlight), List.of(ananya));
+        factory.create(user, DemoBookingStage.FLOWN, PaymentMethod.UPI, List.of(dubaiFlight), List.of(rythm));
 
         // Departing tomorrow: one ready for check-in, one already checked in
         DemoLeg mumbaiOutbound = new DemoLeg("DEL", "BOM", 1, 2, FareFamily.ECONOMY_CLASSIC);
         DemoLeg mumbaiReturn = new DemoLeg("BOM", "DEL", 4, 1, FareFamily.ECONOMY_SAVER);
         factory.create(user, DemoBookingStage.TICKETED_WITH_SEATS, PaymentMethod.CARD,
-                List.of(mumbaiOutbound, mumbaiReturn), List.of(ananya, rohan));
+                List.of(mumbaiOutbound, mumbaiReturn), List.of(rythm, rohan));
 
         DemoLeg hyderabadFlight = new DemoLeg("BLR", "HYD", 1, 1, FareFamily.ECONOMY_FLEX);
-        factory.create(user, DemoBookingStage.CHECKED_IN, PaymentMethod.NET_BANKING, List.of(hyderabadFlight), List.of(ananya));
+        factory.create(user, DemoBookingStage.CHECKED_IN, PaymentMethod.NET_BANKING, List.of(hyderabadFlight), List.of(rythm));
 
         // Family holiday in Business
         DemoLeg londonOutbound = new DemoLeg("DEL", "LHR", 18, 0, FareFamily.BUSINESS_FLEX);
         DemoLeg londonReturn = new DemoLeg("LHR", "DEL", 30, 0, FareFamily.BUSINESS_FLEX);
         factory.create(user, DemoBookingStage.TICKETED, PaymentMethod.CARD,
-                List.of(londonOutbound, londonReturn), List.of(ananya, rohan, aarav, diya));
+                List.of(londonOutbound, londonReturn), List.of(rythm, rohan, aarav, diya));
 
         // Cancelled, unpaid and lapsed reservations
         DemoLeg kolkataFlight = new DemoLeg("DEL", "CCU", 9, 0, FareFamily.ECONOMY_CLASSIC);
-        factory.create(user, DemoBookingStage.CANCELLED, PaymentMethod.CARD, List.of(kolkataFlight), List.of(ananya));
+        factory.create(user, DemoBookingStage.CANCELLED, PaymentMethod.CARD, List.of(kolkataFlight), List.of(rythm));
 
         DemoLeg goaFlight = new DemoLeg("BOM", "GOI", 21, 0, FareFamily.ECONOMY_SAVER);
-        factory.create(user, DemoBookingStage.HELD, PaymentMethod.CARD, List.of(goaFlight), List.of(ananya, neha));
+        factory.create(user, DemoBookingStage.HELD, PaymentMethod.CARD, List.of(goaFlight), List.of(rythm, neha));
 
         DemoLeg kochiFlight = new DemoLeg("HYD", "COK", 6, 0, FareFamily.ECONOMY_SAVER);
-        factory.create(user, DemoBookingStage.EXPIRED, PaymentMethod.CARD, List.of(kochiFlight), List.of(ananya));
+        factory.create(user, DemoBookingStage.EXPIRED, PaymentMethod.CARD, List.of(kochiFlight), List.of(rythm));
     }
 
     /** Six more members, each with 4 random bookings, so the admin screens have plenty to show. */

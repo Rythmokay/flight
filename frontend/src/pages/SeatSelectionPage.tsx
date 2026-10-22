@@ -51,7 +51,7 @@ function draftToAssignments(draft: SeatDraft): SeatAssignment[] {
   return assignments
 }
 
-/** "Ananya Sharma" -> "AS" */
+/** "Rythm Jagga" -> "RJ" */
 function initials(passenger: BookingPassenger): string {
   return `${passenger.firstName.charAt(0)}${passenger.lastName.charAt(0)}`.toUpperCase()
 }
