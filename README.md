@@ -248,7 +248,7 @@ RAZORPAY_KEY_SECRET=<Razorpay dashboard → Account & Settings → API Keys>
 
 | Variable | Value |
 |---|---|
-| `VITE_API_URL` | `https://rythm-backend.onrender.com/api` |
+| `VITE_API_URL` | `https://rythm-backend-ewn5.onrender.com/api` |
 
 ### Neon database
 
@@ -270,7 +270,7 @@ psql "postgresql://neondb_owner@ep-shy-silence-a1sdcyo1.ap-southeast-1.aws.neon.
 | What | Address |
 |---|---|
 | Website | https://rythm-flight.vercel.app |
-| Backend API | https://rythm-backend.onrender.com/api |
+| Backend API | https://rythm-backend-ewn5.onrender.com/api |
 | Vercel | account `rythmjagga1609`, project `rythm-flight` |
 | GitHub | https://github.com/Rythmokay/flight (private) |
 

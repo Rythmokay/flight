@@ -5,7 +5,7 @@ The app is hosted on three free services:
 | Part | Service | Address after deploying |
 |---|---|---|
 | Database | **Neon** (PostgreSQL) | already set up |
-| Backend (Spring Boot) | **Render** | `https://rythm-backend.onrender.com` |
+| Backend (Spring Boot) | **Render** | `https://rythm-backend-ewn5.onrender.com` |
 | Frontend (React) | **Vercel** | `https://<your-project>.vercel.app` |
 
 Things to know about free plans:
@@ -61,7 +61,7 @@ If the name `rythm-backend` was already taken, Render gives the service a differ
 
    | Name | Value |
    |---|---|
-   | `VITE_API_URL` | `https://rythm-backend.onrender.com/api` |
+   | `VITE_API_URL` | `https://rythm-backend-ewn5.onrender.com/api` |
 
 5. Click **Deploy**. Note your address, for example `https://rythm-flight.vercel.app`.
 
