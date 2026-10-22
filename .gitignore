@@ -24,3 +24,6 @@ razorpay_*keys*.csv
 
 # Output of ./scripts/start.sh
 logs/
+
+# Local copy of the hosting settings (contains passwords)
+render-env.txt
