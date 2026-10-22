@@ -18,10 +18,12 @@ const client = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
-// Attach the access token (if any) to every request.
+// Attach the access token (if any) to every request, except signing in and signing up.
+// An old token on those requests would make the server refuse them with 401.
 client.interceptors.request.use((config) => {
   const token = tokenStorage.get()
-  if (token) {
+  const isSignInOrSignUp = config.url?.startsWith('/auth/') ?? false
+  if (token && !isSignInOrSignUp) {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
