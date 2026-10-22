@@ -9,7 +9,9 @@ The app is hosted on three free services:
 | Frontend (React) | **Vercel** | `https://<your-project>.vercel.app` |
 
 Things to know about free plans:
-- **The backend goes to sleep after 15 minutes without visitors.** The next visit wakes it up, which takes about a minute. After that it is fast again.
+- **The backend stays awake by itself.** Render's free plan puts an app to sleep after 15 minutes without visitors. To prevent that, the backend calls its own health route (`/api/health`) every 5 minutes. This turns on automatically on Render, which provides the app's address as `RENDER_EXTERNAL_URL`.
+- **One always-on app uses about 744 of Render's 750 free hours a month.** Don't run a second free Render service in the same workspace, or both are stopped near the end of the month.
+- **The Neon database still sleeps when it isn't used.** The backend closes idle database connections after 1 minute (`DB_MIN_IDLE=0`) and cleans up unpaid bookings only every 30 minutes (`HOLD_EXPIRY_CHECK=PT30M`). Without this, Neon would never sleep and would use up its 100 free compute hours a month.
 - **The Neon database already has its tables and demo data.** The backend creates them automatically on an empty database. Neon's free plan has 1 GB of storage, and the app uses about 30 MB.
 
 Never put passwords or keys in files that are committed. They go only in the Render and Vercel dashboards.
@@ -43,7 +45,8 @@ Note the URL starts with `jdbc:postgresql://`, **not** `postgresql://`, and the 
    - `CORS_ORIGINS`: type `http://localhost:5173` for now. You change it in step 4.
    - `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`: leave them empty to use the sandbox payment gateway.
 4. Click **Apply**. The first build takes about 5–10 minutes.
-5. When the status is **Live**, open `https://rythm-backend.onrender.com/api/payments/config`. It should show `{"provider":"SANDBOX",...}`.
+5. When the status is **Live**, open `https://<your-service>.onrender.com/api/health`. It should show `{"status":"UP",...}`.
+6. In the Render logs you should see `Keep-alive is on: calling https://... every 5 minutes`.
 
 If the name `rythm-backend` was already taken, Render gives the service a different address. Use your real address in the next steps.
 

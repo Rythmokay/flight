@@ -13,6 +13,10 @@ spring:
     hikari:
       # How many database connections the app keeps open. Keep it small on free database plans.
       maximum-pool-size: ${DB_POOL_SIZE:10}
+      # Connections kept open while the app is idle, and how long (ms) an unused one stays open.
+      # On free hosting set DB_MIN_IDLE=0 so the database can go to sleep when nobody is using the app.
+      minimum-idle: ${DB_MIN_IDLE:2}
+      idle-timeout: ${DB_IDLE_TIMEOUT_MS:600000}
   flyway:
     # Flyway creates and upgrades the tables from src/main/resources/db/migration on start-up.
     enabled: true
@@ -51,6 +55,7 @@ app:
   booking:
     hold-minutes: 20
     max-passengers: 9
+    hold-expiry-check: ${HOLD_EXPIRY_CHECK:PT1M}
   check-in:
     opens-hours-before-departure: 48
     closes-minutes-before-departure: 60
@@ -62,6 +67,9 @@ app:
   schedule:
     days-ahead: 45
     days-behind: 14
+  keep-alive:
+    # The app's public address. Render sets RENDER_EXTERNAL_URL automatically; empty = keep-alive off.
+    url: ${KEEP_ALIVE_URL:${RENDER_EXTERNAL_URL:}}
 
 logging:
   level:

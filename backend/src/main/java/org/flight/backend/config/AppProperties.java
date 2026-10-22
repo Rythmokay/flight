@@ -17,7 +17,8 @@ public record AppProperties(
         Booking booking,
         CheckIn checkIn,
         Schedule schedule,
-        Payments payments
+        Payments payments,
+        KeepAlive keepAlive
 ) {
 
     public record Airline(String name, String designator, String ticketPrefix, String currency) {
@@ -29,7 +30,16 @@ public record AppProperties(
     public record Cors(List<String> allowedOrigins) {
     }
 
-    public record Booking(int holdMinutes, int maxPassengers) {
+    /**
+     * @param holdExpiryCheck how often unpaid bookings past their hold time are cleaned up (e.g. PT1M = every minute)
+     */
+    public record Booking(int holdMinutes, int maxPassengers, String holdExpiryCheck) {
+    }
+
+    /**
+     * @param url the app's own public address; when set, {@code KeepAliveJob} pings it every 5 minutes
+     */
+    public record KeepAlive(String url) {
     }
 
     public record CheckIn(int opensHoursBeforeDeparture, int closesMinutesBeforeDeparture) {

@@ -31,7 +31,9 @@ public class HoldExpiryJob {
         this.inventoryService = inventoryService;
     }
 
-    @Scheduled(fixedDelayString = "PT1M", initialDelayString = "PT30S")
+    // Runs every minute by default. On free hosting it runs less often (HOLD_EXPIRY_CHECK), so the
+    // database can sleep in between. Payments check the hold time themselves, so nothing breaks.
+    @Scheduled(fixedDelayString = "${app.booking.hold-expiry-check}", initialDelayString = "PT30S")
     @Transactional
     public void expireLapsedHolds() {
         List<Booking> lapsed = bookingRepository.findByStatusAndHoldExpiresAtBefore(BookingStatus.HELD, Instant.now());
