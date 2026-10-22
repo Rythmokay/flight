@@ -9,6 +9,7 @@ A full-stack airline booking application:
 Customers can search flights, pick fares and seats, pay, manage bookings, check in online and download boarding passes. Staff get an operations console.
 
 > **Just want to run it?** See **[STARTUP.md](STARTUP.md)**: `./scripts/setup.sh` once, then `./scripts/start.sh`.
+> **Putting it online for free?** See **[DEPLOY.md](DEPLOY.md)** (Render + Neon + Vercel).
 
 ---
 
